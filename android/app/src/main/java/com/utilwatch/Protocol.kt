@@ -1,0 +1,83 @@
+// The lines the watch reads and the cover bitmap format, as described in android/PROTOCOL.md.
+// No Android code here, so ProtocolTest can check it on the Mac.
+package com.utilwatch
+
+import java.util.Base64
+
+const val ART_SIDE = 48
+private const val ART_BYTES_PER_ROW = ART_SIDE / 8
+private const val MAX_TEXT = 64  // 64 characters at 6 bytes each still fit the watch's 1024-byte line
+private const val MIN_CONTRAST_RANGE = 32  // flatter covers aren't stretched, it would only amplify noise
+private val COMMANDS = setOf("playpause", "next", "previous", "volumeup", "volumedown")
+private val COMMAND_FIELD = Regex(""""n"\s*:\s*"(\w+)"""")
+
+private fun quote(s: String) = buildString {
+    append('"')
+    for (c in s.take(MAX_TEXT)) {
+        when {
+            c == '"' || c == '\\' -> append('\\').append(c)
+            c < ' ' || c > '~' -> append("\\u%04x".format(c.code))
+            else -> append(c)
+        }
+    }
+    append('"')
+}
+
+fun musicInfo(artist: String, track: String, durationSec: Long) =
+    """GB({"t":"musicinfo","artist":${quote(artist)},"track":${quote(track)},"dur":$durationSec})""" + "\n"
+
+fun musicState(state: String, positionSec: Long) =
+    """GB({"t":"musicstate","state":"$state","position":$positionSec})""" + "\n"
+
+fun musicArt(xbm: ByteArray?): String {
+    val art = xbm?.let { "atob(\"${Base64.getEncoder().encodeToString(it)}\")" } ?: "\"\""
+    return """GB({"t":"musicart","art":$art})""" + "\n"
+}
+
+/** The command in a line from the watch, or null if it isn't one we know. */
+fun parseCommand(line: String) = COMMAND_FIELD.find(line)?.groupValues?.get(1)?.takeIf { it in COMMANDS }
+
+fun xbmPixel(xbm: ByteArray, x: Int, y: Int) = xbm[y * ART_BYTES_PER_ROW + x / 8].toInt() shr (x % 8) and 1 == 1
+
+/** Turns 48x48 ARGB pixels into 288 bytes of 1-bit XBM, using Floyd-Steinberg dithering. */
+fun ditherToXbm(argb: IntArray): ByteArray {
+    val gray = IntArray(argb.size) {
+        val p = argb[it]
+        ((p shr 16 and 255) * 299 + (p shr 8 and 255) * 587 + (p and 255) * 114) / 1000
+    }
+
+    // Stretch contrast, ignoring the darkest and brightest 2% so a few stray pixels don't defeat it.
+    // Most covers would otherwise come out mostly dark.
+    val sorted = gray.sorted()
+    val lo = sorted[sorted.size / 50]
+    val hi = sorted[sorted.size - 1 - sorted.size / 50]
+    val stretch = hi - lo > MIN_CONTRAST_RANGE
+    val g = FloatArray(gray.size) {
+        if (stretch) ((gray[it] - lo) * 255f / (hi - lo)).coerceIn(0f, 255f) else gray[it].toFloat()
+    }
+
+    val out = ByteArray(ART_BYTES_PER_ROW * ART_SIDE)
+    for (y in 0 until ART_SIDE) {
+        for (x in 0 until ART_SIDE) {
+            val i = y * ART_SIDE + x
+            val lit = g[i] >= 128
+            if (lit) {
+                val at = y * ART_BYTES_PER_ROW + x / 8
+                out[at] = (out[at].toInt() or (1 shl (x % 8))).toByte()
+            }
+            val err = g[i] - if (lit) 255 else 0
+            if (x < ART_SIDE - 1) g[i + 1] += err * 7 / 16
+            if (y < ART_SIDE - 1) {
+                if (x > 0) g[i + ART_SIDE - 1] += err * 3 / 16
+                g[i + ART_SIDE] += err * 5 / 16
+                if (x < ART_SIDE - 1) g[i + ART_SIDE + 1] += err / 16
+            }
+        }
+    }
+    return out
+}
+
+/** The bitmap as text, for logcat. */
+fun asciiPreview(xbm: ByteArray) = (0 until ART_SIDE).joinToString("\n") { y ->
+    (0 until ART_SIDE).joinToString("") { x -> if (xbmPixel(xbm, x, y)) "##" else ".." }
+}

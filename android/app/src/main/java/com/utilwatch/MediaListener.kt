@@ -151,17 +151,22 @@ class MediaListener : NotificationListenerService() {
         coverUri = uri
         val request = ++coverRequest
         artWorker.execute {
+            var from = key ?: uri ?: "nowhere"
             val xbm = runCatching {
                 val source = bitmap ?: uri?.let { fetchImage(it) }
-                Log.i(TAG, "cover from " + (key ?: uri ?: "nowhere") + (source?.let { ", ${it.width}x${it.height}" } ?: ""))
-                source?.let { ditherToXbm(scaledPixels(it)) }
+                source?.let {
+                    from += ", ${it.width}x${it.height}"
+                    ditherToXbm(scaledPixels(it))
+                }
             }.onFailure { Log.w(TAG, "cover failed: $it") }.getOrNull()
-            main.post { if (request == coverRequest) setCover(xbm) }
+            main.post { if (request == coverRequest) setCover(xbm, from) }
         }
     }
 
-    private fun setCover(xbm: ByteArray?) {
+    private fun setCover(xbm: ByteArray?, from: String) {
+        // Players repeat their metadata several times per track, so only log real changes.
         if (!xbm.contentEquals(cover)) {
+            Log.i(TAG, "cover from $from")
             xbm?.let { asciiPreview(it).lines().forEach { row -> Log.i(TAG, row) } }
         }
         cover = xbm

@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -49,15 +50,19 @@ class MainActivity : Activity() {
             text = "Find watch again"
             setOnClickListener { MediaListener.instance?.watch?.forget() }
         }
-        setContentView(LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
             val gap = (16 * resources.displayMetrics.density).toInt()
             setPadding(gap, gap, gap, gap)
             addView(grant)
             addView(info)
             addView(preview)
             addView(findAgain)
+        }
+        // A separate parent, because fitsSystemWindows replaces a view's own padding.
+        setContentView(FrameLayout(this).apply {
+            fitsSystemWindows = true
+            addView(content)
         })
         requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), 1)
     }

@@ -40,7 +40,7 @@ GB({"t":"musicart","art":atob("...384 base64 characters...")})
 |---|---|---|
 | `musicinfo` | `artist`, `track` | At most 64 characters each. Non-ASCII is sent as `\uXXXX`, which `gbField` turns into Latin-1, or `?` above 255 |
 | | `dur` | Length in whole seconds, `0` if unknown |
-| | `source` | Package name of the active player, such as `com.spotify.music` or `com.google.android.apps.youtube.music`. Other players send their own package name. Sent on connect and whenever the player changes |
+| | `source` | Package name of the active player, such as `com.spotify.music` or `com.google.android.apps.youtube.music`. Other players send their own package name, and patched builds differ (`app.morphe.android.apps.youtube.music`), so match YouTube Music on the `youtube.music` suffix. Sent on connect and whenever the player changes |
 | `musicstate` | `state` | `play`, `pause` or `stop` |
 | | `position` | Whole seconds at the moment of sending |
 | `musicart` | `art` | The cover, or `""` if there is none |

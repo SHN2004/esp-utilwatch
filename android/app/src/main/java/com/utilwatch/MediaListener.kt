@@ -1,14 +1,24 @@
 package com.utilwatch
 
+import android.Manifest
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.location.Location
+import android.location.LocationManager
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,15 +26,20 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import java.net.URL
 import java.nio.ByteBuffer
+import java.util.TimeZone
 import java.util.concurrent.Executors
 
 const val TAG = "UtilWatch"
 private const val NET_TIMEOUT_MS = 5000
+private const val TICK_MS = 30 * 60 * 1000L
+private const val WEATHER_PREFS = "weather"
+private const val WEATHER_URL = "url"
 
 /**
- * Follows whichever player is active and passes it on to the watch. Android only hands out
- * media sessions to a notification listener, so that's what this is, though it ignores notifications.
- * Everything except cover loading runs on the main thread.
+ * Follows whichever player is active and passes it on to the watch, along with the time, battery
+ * and weather. Android only hands out media sessions to a notification listener, so that's what
+ * this is, though it ignores notifications. Everything except downloads and cover loading runs on
+ * the main thread.
  */
 class MediaListener : NotificationListenerService() {
     companion object {
@@ -46,14 +61,39 @@ class MediaListener : NotificationListenerService() {
         private set
     var cover: ByteArray? = null
         private set
+    var battery = -1
+        private set
+    var weather = ""
+        private set
 
     private val main = Handler(Looper.getMainLooper())
-    private val artWorker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadExecutor()
     private var controllers = emptyList<MediaController>()
     private var current: MediaController? = null
     private var coverUri: String? = null
     private var coverRequest = 0
     private var lastLog = ""
+    private var weatherAt = 0L  // when the current weather was asked for, 0 if the last try failed
+
+    private val clockChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = sendTime()
+    }
+
+    private val batteryChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return
+            battery = level * 100 / scale
+            watch.send("battery", batteryLine(battery))  // fires often, but an unchanged line isn't resent
+        }
+    }
+
+    private val tick = AlarmManager.OnAlarmListener {
+        sendTime()
+        refreshWeather()
+        scheduleTick()
+    }
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = refresh(artMayChange = true)
@@ -64,7 +104,7 @@ class MediaListener : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
-        watch = Watch(this, ::command)
+        watch = Watch(this, ::onWatchConnected, ::command)
     }
 
     override fun onListenerConnected() {
@@ -73,6 +113,13 @@ class MediaListener : NotificationListenerService() {
         val me = ComponentName(this, MediaListener::class.java)
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, me, main)
         follow(sessions.getActiveSessions(me))
+        val clockEvents = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        registerReceiver(clockChanged, clockEvents, RECEIVER_NOT_EXPORTED)
+        registerReceiver(batteryChanged, IntentFilter(Intent.ACTION_BATTERY_CHANGED), RECEIVER_NOT_EXPORTED)
+        scheduleTick()
         watch.start()
     }
 
@@ -80,12 +127,80 @@ class MediaListener : NotificationListenerService() {
         instance = null
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessionsChanged)
         follow(emptyList())
+        unregisterReceiver(clockChanged)
+        unregisterReceiver(batteryChanged)
+        getSystemService(AlarmManager::class.java).cancel(tick)
         watch.stop()
     }
 
     override fun onDestroy() {
-        artWorker.shutdown()
+        worker.shutdown()
         super.onDestroy()
+    }
+
+    private fun onWatchConnected() {
+        sendTime()  // the line kept from the last connection is out of date
+        refreshWeather()
+    }
+
+    private fun scheduleTick() {
+        getSystemService(AlarmManager::class.java).set(
+            AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + TICK_MS, "utilwatch:tick", tick, main,
+        )
+    }
+
+    private fun sendTime() {
+        val now = System.currentTimeMillis()
+        watch.send("time", timeLine((now + TimeZone.getDefault().getOffset(now)) / 1000))
+    }
+
+    /** Fetches the weather if the watch is connected and what it has is out of date. */
+    fun refreshWeather() {
+        val now = SystemClock.elapsedRealtime()
+        if (!watch.connected || (weatherAt != 0L && now - weatherAt < TICK_MS)) return
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        val locations = getSystemService(LocationManager::class.java)
+        if (!locations.isLocationEnabled) return
+        watch.drop("weather")  // the watch judges age by arrival, so never resend an old reading as new
+        weatherAt = now
+
+        val providers = locations.getProviders(true)
+        val known = providers.mapNotNull { locations.getLastKnownLocation(it) }.maxByOrNull { it.time }
+        val provider = providers.firstOrNull { it != LocationManager.PASSIVE_PROVIDER }
+        if (known != null || provider == null || getSharedPreferences(WEATHER_PREFS, MODE_PRIVATE).contains(WEATHER_URL)) {
+            fetchWeather(known)
+        } else {
+            locations.getCurrentLocation(provider, null, mainExecutor) { fetchWeather(it) }
+        }
+    }
+
+    // Android can hide the location from a background app, so the last rounded address is kept for then.
+    private fun fetchWeather(location: Location?) {
+        val prefs = getSharedPreferences(WEATHER_PREFS, MODE_PRIVATE)
+        location?.let { prefs.edit().putString(WEATHER_URL, weatherUrl(it.latitude, it.longitude)).apply() }
+        val url = prefs.getString(WEATHER_URL, null)
+        if (url == null) {
+            Log.i(TAG, "no location for the weather yet")
+            weatherAt = 0
+            return
+        }
+        worker.execute {
+            val result = runCatching {
+                val connection = URL(url).openConnection().apply {
+                    connectTimeout = NET_TIMEOUT_MS
+                    readTimeout = NET_TIMEOUT_MS
+                }
+                parseWeather(connection.getInputStream().use { it.readBytes() }.decodeToString())
+            }.onFailure { Log.w(TAG, "weather failed: ${it.javaClass.simpleName}") }.getOrNull()
+            main.post {
+                if (result == null) {
+                    weatherAt = 0
+                } else {
+                    weather = "${result.first}°C, ${result.second}"
+                    watch.send("weather", weatherLine(result.first, result.second))
+                }
+            }
+        }
     }
 
     private fun follow(list: List<MediaController>) {
@@ -150,7 +265,7 @@ class MediaListener : NotificationListenerService() {
         if (uri != null && uri == coverUri) return  // metadata updates repeat it, no need to fetch again
         coverUri = uri
         val request = ++coverRequest
-        artWorker.execute {
+        worker.execute {
             var from = key ?: uri ?: "nowhere"
             val xbm = runCatching {
                 val source = bitmap ?: uri?.let { fetchImage(it) }

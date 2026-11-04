@@ -7,7 +7,9 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Some players only give a cover's web address. -->
+    <!-- Rough location, for the weather. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- For the weather, and because some players only give a cover's web address. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

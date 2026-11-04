@@ -3,6 +3,8 @@
 package com.utilwatch
 
 import java.util.Base64
+import java.util.Locale
+import kotlin.math.roundToInt
 
 const val ART_SIDE = 48
 private const val ART_BYTES_PER_ROW = ART_SIDE / 8
@@ -10,6 +12,8 @@ private const val MAX_TEXT = 64  // artist and track at 6 bytes a character plus
 private const val MIN_CONTRAST_RANGE = 32  // flatter covers aren't stretched, it would only amplify noise
 private val COMMANDS = setOf("playpause", "next", "previous", "volumeup", "volumedown")
 private val COMMAND_FIELD = Regex(""""n"\s*:\s*"(\w+)"""")
+private val WEATHER_TEMP = Regex(""""temperature_2m"\s*:\s*(-?[0-9.]+)""")
+private val WEATHER_CODE = Regex(""""weather_code"\s*:\s*([0-9]+)""")
 
 private fun quote(s: String) = buildString {
     append('"')
@@ -32,6 +36,36 @@ fun musicState(state: String, positionSec: Long) =
 fun musicArt(xbm: ByteArray?): String {
     val art = xbm?.let { "atob(\"${Base64.getEncoder().encodeToString(it)}\")" } ?: "\"\""
     return """GB({"t":"musicart","art":$art})""" + "\n"
+}
+
+fun timeLine(localSec: Long) = """GB({"t":"time","local":$localSec})""" + "\n"
+
+fun batteryLine(percent: Int) = """GB({"t":"battery","level":$percent})""" + "\n"
+
+fun weatherLine(tempC: Int, kind: String) = """GB({"t":"weather","temp":"$tempC","kind":"$kind"})""" + "\n"
+
+/** Open-Meteo's forecast address. Coordinates are rounded to about 10 km, plenty for weather. */
+fun weatherUrl(latitude: Double, longitude: Double) =
+    "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=temperature_2m,weather_code"
+        .format(Locale.US, latitude, longitude)
+
+/** What the watch calls a WMO weather code, or null for a code that isn't in the WMO table. */
+fun weatherKind(code: Int) = when (code) {
+    0, 1 -> "clear"
+    2, 3 -> "cloud"
+    45, 48 -> "fog"
+    in 51..67, in 80..82 -> "rain"
+    in 71..77, 85, 86 -> "snow"
+    95, 96, 99 -> "storm"
+    else -> null
+}
+
+/** Whole degrees and kind from an Open-Meteo response, or null if either is missing. */
+fun parseWeather(json: String): Pair<Int, String>? {
+    // Numbers only, which skips current_units: it repeats these names with strings like "°C".
+    val temp = WEATHER_TEMP.find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+    val code = WEATHER_CODE.find(json)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+    return weatherKind(code)?.let { temp.roundToInt() to it }
 }
 
 /** The command in a line from the watch, or null if it isn't one we know. */

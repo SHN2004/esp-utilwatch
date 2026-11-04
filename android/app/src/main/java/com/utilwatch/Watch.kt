@@ -32,6 +32,7 @@ private const val MIN_CHUNK = 20
 private const val RETRY_MS = 5000L
 private const val MAX_COMMAND_LINE = 256
 private const val FLUSH_LINE = "flush"
+private const val LOGGED_LINE = 120
 
 /**
  * The Bluetooth link to the watch. Finds it once by name, then lets Android reconnect to its address.
@@ -40,9 +41,14 @@ private const val FLUSH_LINE = "flush"
 // Uses the older Bluetooth write calls because the replacements need Android 13 and these still work.
 @Suppress("DEPRECATION")
 @SuppressLint("MissingPermission")  // start() checks the permissions
-class Watch(private val context: Context, private val onCommand: (String) -> Unit) {
+class Watch(
+    private val context: Context,
+    private val onConnected: () -> Unit,
+    private val onCommand: (String) -> Unit,
+) {
     var status = "Not started"
         private set
+    val connected get() = rx != null
 
     private val main = Handler(Looper.getMainLooper())
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
@@ -94,6 +100,13 @@ class Watch(private val context: Context, private val onCommand: (String) -> Uni
         pending.remove(type)
         if (sent[type] != line) pending[type] = line
         pump()
+    }
+
+    /** Stops resending a line that's gone stale, and lets the next one through even if it's identical. */
+    fun drop(type: String) {
+        latest.remove(type)
+        pending.remove(type)
+        sent.remove(type)
     }
 
     private fun findOrConnect() {
@@ -218,6 +231,7 @@ class Watch(private val context: Context, private val onCommand: (String) -> Uni
         pending.clear()
         pending[FLUSH_LINE] = "\n"
         pending.putAll(latest)
+        onConnected()
         pump()
     }
 
@@ -234,7 +248,7 @@ class Watch(private val context: Context, private val onCommand: (String) -> Uni
             for (i in bytes.indices step chunkSize) {
                 chunks.addLast(bytes.copyOfRange(i, minOf(i + chunkSize, bytes.size)))
             }
-            Log.i(TAG, "sending $type, ${bytes.size} bytes in ${chunks.size} chunks")
+            Log.i(TAG, "sending $type, ${bytes.size} bytes in ${chunks.size} chunks: ${line.take(LOGGED_LINE).trim()}")
         }
         c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         c.value = chunks.removeFirst()

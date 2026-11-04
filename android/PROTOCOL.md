@@ -6,9 +6,7 @@ Run the UtilWatch app instead of Gadgetbridge, not next to it.
 
 - **Commands would fire twice.** Both apps would subscribe to the watch's TX characteristic, so one press of play/pause toggles twice and does nothing, and one press of next skips two tracks.
 - **Two apps would write song info.** Gadgetbridge's `musicinfo` and the app's would race, so the screen could flicker or show a cover from a different track.
-- **Nothing is lost today.** `handleLine` in `music/music.ino` drops everything except `musicinfo` and `musicstate`, so notifications, weather and `setTime` go unused.
-
-The cost comes later: if the watch needs the time or phone notifications, this app has to send them. The notification listener it already runs makes notifications cheap to add.
+- **The app can cover what Gadgetbridge offered.** It already sends the time, battery and weather. If the watch needs phone notifications, the notification listener the app already runs makes them cheap to add.
 
 To switch, remove the watch from Gadgetbridge, otherwise it keeps reconnecting.
 
@@ -34,6 +32,9 @@ ASCII lines ending in `\n`, at most 1024 bytes (the limit in `pollPhone`). This 
 GB({"t":"musicinfo","artist":"Daft Punk","track":"Around the World","dur":429,"source":"com.spotify.music"})
 GB({"t":"musicstate","state":"play","position":12})
 GB({"t":"musicart","art":atob("...384 base64 characters...")})
+GB({"t":"time","local":1793772904})
+GB({"t":"battery","level":82})
+GB({"t":"weather","temp":"24","kind":"cloud"})
 ```
 
 | Message | Field | Meaning |
@@ -44,6 +45,29 @@ GB({"t":"musicart","art":atob("...384 base64 characters...")})
 | `musicstate` | `state` | `play`, `pause` or `stop` |
 | | `position` | Whole seconds at the moment of sending |
 | `musicart` | `art` | The cover, or `""` if there is none |
+| `time` | `local` | The phone's wall-clock time in seconds: Unix time plus the current timezone offset, so the watch never needs UTC |
+| `battery` | `level` | Phone battery, a whole percent from 0 to 100 |
+| `weather` | `temp` | Whole degrees Celsius, as a string because it can be negative |
+| | `kind` | One of `clear`, `cloud`, `rain`, `snow`, `storm` or `fog` |
+
+**When the watch-face lines are sent:**
+
+- `time`: on connect, every 30 minutes, and when the phone's time or timezone changes.
+- `battery`: on connect and when the percentage changes.
+- `weather`: on connect and every 30 minutes, even if the reading hasn't changed, so the watch can tell how old it is from when it arrived. The watch hides weather over 3 hours old. With no location permission, location off or no network, the phone sends nothing. A reading over 30 minutes old is never resent on connect.
+
+The 30-minute timer doesn't wake a sleeping phone, so these can arrive late while it's idle.
+
+**Weather source:** [Open-Meteo](https://open-meteo.com), which needs no API key. The phone sends it coordinates rounded to one decimal place (about 10 km), and only while the watch is connected. It stores only those rounded coordinates, and uses them if Android hides the location from the app in the background. WMO codes map to `kind` like this:
+
+| `kind` | WMO codes |
+|---|---|
+| `clear` | 0, 1 |
+| `cloud` | 2, 3 |
+| `fog` | 45, 48 |
+| `rain` | 51-67, 80-82 |
+| `snow` | 71-77, 85, 86 |
+| `storm` | 95, 96, 99 |
 
 **Order:** each message stands alone and they can arrive in any order, because a cover can take seconds to load. Until a new `musicart` arrives the watch shows the previous cover. Only the latest unsent line of each type goes out, and a line identical to the last one sent is skipped.
 
@@ -84,3 +108,4 @@ From reading the code, today's `music.ino` should already show title, artist and
 2. Read `dur` and `position`, which needs a small number parser because `gbField` only reads strings.
 3. Store `art` and draw it with `drawXBM`.
 4. Read `source` with `gbField` to choose the player logo.
+5. Read `time`, `battery` and `weather` for the watch face.

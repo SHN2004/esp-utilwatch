@@ -1,6 +1,6 @@
 # UtilWatch Android app
 
-Sends the current song, progress and a 48x48 cover to the watch over Bluetooth LE, and takes play, skip and volume commands back. It works with any player that publishes a media session, including Spotify and YouTube Music. The wire format is in [PROTOCOL.md](PROTOCOL.md).
+Sends the current song, progress and a 48x48 cover to the watch over Bluetooth LE, along with the time, phone battery and weather, and takes play, skip and volume commands back. It works with any player that publishes a media session, including Spotify and YouTube Music. The wire format is in [PROTOCOL.md](PROTOCOL.md).
 
 Needs Android 12 or newer. It replaces Gadgetbridge, so remove the watch from Gadgetbridge first.
 
@@ -26,7 +26,7 @@ With USB debugging on:
 $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-1. Open UtilWatch and allow Nearby devices.
+1. Open UtilWatch and allow Nearby devices, and approximate location if you want the weather. The app sends rounded coordinates to Open-Meteo to get it.
 2. Tap **Grant notification access** and turn on UtilWatch. If the switch is greyed out, go to the app's App info, open the ⋮ menu and choose **Allow restricted settings**.
 3. Play something. The app shows the title, artist, position and dithered cover, and connects to the watch by itself.
 

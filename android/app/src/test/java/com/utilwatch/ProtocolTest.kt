@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
+import java.util.Locale
 
 private const val WHITE = 0xFFFFFFFF.toInt()
 private const val BLACK = 0xFF000000.toInt()
@@ -64,6 +65,47 @@ class ProtocolTest {
         assertEquals(xbm.toList(), Base64.getDecoder().decode(b64).toList())
         assertTrue(line.length <= 1024)
         assertEquals("GB({\"t\":\"musicart\",\"art\":\"\"})\n", musicArt(null))
+    }
+
+    @Test fun watchFaceLinesMatchTheAgreedFormat() {
+        assertEquals("GB({\"t\":\"time\",\"local\":1793772904})\n", timeLine(1793772904))
+        assertEquals("GB({\"t\":\"battery\",\"level\":82})\n", batteryLine(82))
+        assertEquals("GB({\"t\":\"weather\",\"temp\":\"24\",\"kind\":\"cloud\"})\n", weatherLine(24, "cloud"))
+        assertEquals("GB({\"t\":\"weather\",\"temp\":\"-3\",\"kind\":\"snow\"})\n", weatherLine(-3, "snow"))
+    }
+
+    @Test fun everyWmoCodeMapsToAWatchKind() {
+        val expected = mapOf(
+            "clear" to listOf(0, 1),
+            "cloud" to listOf(2, 3),
+            "fog" to listOf(45, 48),
+            "rain" to listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82),
+            "snow" to listOf(71, 73, 75, 77, 85, 86),
+            "storm" to listOf(95, 96, 99),
+        )
+        for ((kind, codes) in expected) for (code in codes) assertEquals("code $code", kind, weatherKind(code))
+        assertNull(weatherKind(4))
+        assertNull(weatherKind(100))
+    }
+
+    @Test fun weatherIsParsedFromCurrentNotUnits() {
+        val json = """{"current_units":{"time":"iso8601","temperature_2m":"°C","weather_code":"wmo code"},""" +
+            """"current":{"time":"2026-11-04T12:00","interval":900,"temperature_2m":-3.6,"weather_code":71}}"""
+        assertEquals(-4 to "snow", parseWeather(json))
+        assertEquals(0 to "clear", parseWeather("""{"current":{"temperature_2m":-0.4,"weather_code":0}}"""))
+        assertNull(parseWeather("""{"error":true,"reason":"bad"}"""))
+        assertNull(parseWeather("""{"current":{"temperature_2m":20.0,"weather_code":4}}"""))
+    }
+
+    @Test fun weatherUrlRoundsCoordinatesWhateverTheLocale() {
+        val saved = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)  // uses a decimal comma
+        try {
+            val url = weatherUrl(12.3456, -76.5432)
+            assertTrue(url, url.contains("latitude=12.3&longitude=-76.5&"))
+        } finally {
+            Locale.setDefault(saved)
+        }
     }
 
     @Test fun onlyKnownCommandsAreAccepted() {

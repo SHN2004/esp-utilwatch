@@ -64,11 +64,19 @@ class MainActivity : Activity() {
             fitsSystemWindows = true
             addView(content)
         })
-        requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), 1)
+        requestPermissions(
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_COARSE_LOCATION,  // for the weather
+            ),
+            1,
+        )
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         MediaListener.instance?.watch?.start()
+        MediaListener.instance?.refreshWeather()
     }
 
     override fun onResume() {
@@ -77,6 +85,7 @@ class MainActivity : Activity() {
         val me = ComponentName(this, MediaListener::class.java)
         val granted = getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(me)
         if (granted && MediaListener.instance == null) NotificationListenerService.requestRebind(me)
+        MediaListener.instance?.refreshWeather()  // with the app open, Android lets it read the location
         tick.run()
     }
 
@@ -103,6 +112,8 @@ class MainActivity : Activity() {
             Artist: ${listener.artist}
             State: ${listener.state}
             Position: ${clock(listener.positionMs())} / ${clock(listener.durationMs)}
+            Phone battery: ${listener.battery}%
+            Weather: ${listener.weather.ifEmpty { "none yet" }}
         """.trimIndent()
         if (listener.cover !== shownCover) {
             shownCover = listener.cover

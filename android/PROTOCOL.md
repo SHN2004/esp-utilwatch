@@ -31,7 +31,7 @@ There is no pairing. On every connection the phone first sends a bare `\n`, whic
 ASCII lines ending in `\n`, at most 1024 bytes (the limit in `pollPhone`). This is the Gadgetbridge envelope, so the existing line reader and `gbField` keep working.
 
 ```
-GB({"t":"musicinfo","artist":"Daft Punk","track":"Around the World","dur":429})
+GB({"t":"musicinfo","artist":"Daft Punk","track":"Around the World","dur":429,"source":"com.spotify.music"})
 GB({"t":"musicstate","state":"play","position":12})
 GB({"t":"musicart","art":atob("...384 base64 characters...")})
 ```
@@ -40,13 +40,14 @@ GB({"t":"musicart","art":atob("...384 base64 characters...")})
 |---|---|---|
 | `musicinfo` | `artist`, `track` | At most 64 characters each. Non-ASCII is sent as `\uXXXX`, which `gbField` turns into Latin-1, or `?` above 255 |
 | | `dur` | Length in whole seconds, `0` if unknown |
+| | `source` | Package name of the active player, such as `com.spotify.music` or `com.google.android.apps.youtube.music`. Other players send their own package name. Sent on connect and whenever the player changes |
 | `musicstate` | `state` | `play`, `pause` or `stop` |
 | | `position` | Whole seconds at the moment of sending |
 | `musicart` | `art` | The cover, or `""` if there is none |
 
 **Order:** each message stands alone and they can arrive in any order, because a cover can take seconds to load. Until a new `musicart` arrives the watch shows the previous cover. Only the latest unsent line of each type goes out, and a line identical to the last one sent is skipped.
 
-**Nothing playing:** `musicinfo` with empty strings and `dur` 0, an empty `musicart`, and `state` `stop`.
+**Nothing playing:** `musicinfo` with empty strings (including `source`) and `dur` 0, an empty `musicart`, and `state` `stop`.
 
 **Progress:** `musicstate` is only sent when the player reports a change, such as play, pause or seek. The watch advances `position` by itself while `state` is `play`, assuming 1x speed.
 
@@ -82,3 +83,4 @@ From reading the code, today's `music.ino` should already show title, artist and
 1. Advertise as `UtilWatch` instead of `Bangle.js UtilWatch`.
 2. Read `dur` and `position`, which needs a small number parser because `gbField` only reads strings.
 3. Store `art` and draw it with `drawXBM`.
+4. Read `source` with `gbField` to choose the player logo.

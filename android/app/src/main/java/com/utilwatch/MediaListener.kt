@@ -117,7 +117,7 @@ class MediaListener : NotificationListenerService() {
             else -> "pause"
         }
 
-        watch.send("musicinfo", musicInfo(artist, title, durationMs / 1000))
+        watch.send("musicinfo", musicInfo(artist, title, durationMs / 1000, player))
         watch.send("musicstate", musicState(state, positionMs() / 1000))
         if (artMayChange || switched) loadCover(metadata)
 

@@ -6,7 +6,7 @@ import java.util.Base64
 
 const val ART_SIDE = 48
 private const val ART_BYTES_PER_ROW = ART_SIDE / 8
-private const val MAX_TEXT = 64  // 64 characters at 6 bytes each still fit the watch's 1024-byte line
+private const val MAX_TEXT = 64  // artist and track at 6 bytes a character plus an ASCII source fit the watch's 1024-byte line
 private const val MIN_CONTRAST_RANGE = 32  // flatter covers aren't stretched, it would only amplify noise
 private val COMMANDS = setOf("playpause", "next", "previous", "volumeup", "volumedown")
 private val COMMAND_FIELD = Regex(""""n"\s*:\s*"(\w+)"""")
@@ -23,8 +23,8 @@ private fun quote(s: String) = buildString {
     append('"')
 }
 
-fun musicInfo(artist: String, track: String, durationSec: Long) =
-    """GB({"t":"musicinfo","artist":${quote(artist)},"track":${quote(track)},"dur":$durationSec})""" + "\n"
+fun musicInfo(artist: String, track: String, durationSec: Long, source: String) =
+    """GB({"t":"musicinfo","artist":${quote(artist)},"track":${quote(track)},"dur":$durationSec,"source":${quote(source)}})""" + "\n"
 
 fun musicState(state: String, positionSec: Long) =
     """GB({"t":"musicstate","state":"$state","position":$positionSec})""" + "\n"

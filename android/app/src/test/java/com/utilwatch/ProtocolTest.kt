@@ -45,13 +45,13 @@ class ProtocolTest {
 
     @Test fun textIsEscapedForTheWatch() {
         assertEquals(
-            "GB({\"t\":\"musicinfo\",\"artist\":\"A\\\"B\\\\\",\"track\":\"caf\\u00e9\\u000a\",\"dur\":429})\n",
-            musicInfo("A\"B\\", "café\n", 429),
+            "GB({\"t\":\"musicinfo\",\"artist\":\"A\\\"B\\\\\",\"track\":\"caf\\u00e9\\u000a\",\"dur\":429,\"source\":\"com.spotify.music\"})\n",
+            musicInfo("A\"B\\", "café\n", 429, "com.spotify.music"),
         )
     }
 
     @Test fun worstCaseInfoFitsTheWatchLine() {
-        val line = musicInfo("€".repeat(500), "€".repeat(500), 100000)
+        val line = musicInfo("€".repeat(500), "€".repeat(500), 100000, "p".repeat(500))
         assertTrue(line.length <= 1024)
         assertEquals(1, line.count { it == '\n' })
     }

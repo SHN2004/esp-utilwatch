@@ -87,7 +87,7 @@ input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--kapton)
     <section>
       <h2>Print</h2>
       <ul class="print">
-        <li><span class="qty">1</span><div><b>Fit test, first</b><p>The shell's top and 2 mm of wall, about 10 minutes. Lay it on your board: the screen should sit square in the window and each tab should click its button.</p><span class="file">fit-test.stl</span></div></li>
+        <li><span class="qty">1</span><div><b>Fit test, first</b><p>The top 7 mm of the shell, about 30 minutes. Drop it over your board: the board should slide in between the walls, the screen's glass should come up into the window with a small gap all round, and each tab should click its button.</p><span class="file">fit-test.stl</span></div></li>
         <li><span class="qty">1</span><div><b>Shell</b><p>Already face down in the file. No supports: both ends slope at 45°.</p><span class="file">shell.stl</span></div></li>
         <li><span class="qty">1</span><div><b>Back plate</b><p>Flat side down, posts up. No supports.</p><span class="file">back.stl</span></div></li>
       </ul>
@@ -95,31 +95,30 @@ input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--kapton)
 
     <div class="note" role="note">
       <p><b>Plain PLA or PETG, not carbon fibre.</b> The carbon-fibre filaments that suit this printer are slightly conductive and would choke the ESP32's Bluetooth.</p>
-      <p>0.2 mm layers, 3 walls, 20% infill. Print the fit test before the shell: it shows in 10 minutes what the shell would show in 2 hours.</p>
+      <p>0.2 mm layers, 3 walls, 20% infill. Print the fit test before the shell: it shows in half an hour what the shell would show in 2 hours.</p>
     </div>
 
     <section>
       <h2>You also need</h2>
       <ul class="print">
         <li><span class="qty">2</span><div><b>M2.5 × 5 mm countersunk screws</b><p>Flat head, sits flush in the back. They go in from the back, into the two 12 o'clock lugs. A hook holds the other end.</p></div></li>
-        <li><span class="qty">1</span><div><b>Clear sheet, optional</b><p>36 × 21 mm, up to 0.5 mm thick, cut from clear packaging. It sits in a pocket inside the top and keeps sweat off the screen.</p></div></li>
-        <li><span class="qty">1</span><div><b>20 mm strap</b><p>Your velcro strap threads through the two slots, under the back plate.</p></div></li>
+        <li><span class="qty">2</span><div><b>20 mm spring bars</b><p>The bars ordinary watches use, 1.5–1.8 mm thick with 0.8–1.0 mm tips. They clip into blind holes inside the lugs.</p></div></li>
+        <li><span class="qty">1</span><div><b>20 mm strap</b><p>A two-piece strap with spring-bar ends, or a one-piece velcro or NATO strap threaded between the bars and the case.</p></div></li>
       </ul>
     </section>
 
     <section>
       <h2>Put it together</h2>
       <ol class="steps">
-        <li>If you cut a clear sheet, drop it into the pocket inside the top.</li>
-        <li>Lower the finished board in face down, USB toward the side opening. The screen sits under the window.</li>
+        <li>Lower the finished board in face down, USB toward the side opening. The screen's glass comes up into the window and stops 0.4 mm below the face.</li>
         <li>Hook the back plate's 6 o'clock lip into the groove in that wall, then swing the plate shut. Its posts land on c1 r1 and c18 r1.</li>
         <li>Drive the two screws in gently: they cut their own thread in the plastic.</li>
-        <li>Thread the strap through both slots.</li>
+        <li>Fit the spring bars: put one tip in a lug's hole, press the other tip in with a spring bar tool or a fingernail, and slide it along until it snaps into the opposite hole. Pull the strap to check it holds.</li>
       </ol>
     </section>
 
     <div class="note" role="note">
-      <p><b>Measure before printing.</b> The sizes are typical part sizes, not measured from your parts. Check the OLED module (35.4 × 33.5 mm), the tallest point of the slider lever (8 mm above the board's underside) and the bottom of the battery.</p>
+      <p><b>Measure before printing.</b> The sizes are typical part sizes, not measured from your parts. Check the OLED module (35.4 × 33.5 mm), its glass (33 × 23 mm, 6.8 mm above the board's underside) and the thickness of the battery (5 mm). The slider lever sticks out of the top by about 0.8 mm.</p>
       <p>Change them at the top of <span class="file">case/perfboard/case.py</span> and run it again. It checks that nothing collides.</p>
     </div>
   </aside>

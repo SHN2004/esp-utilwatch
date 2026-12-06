@@ -29,9 +29,10 @@
 #define SDA_PIN 19
 #define SCL_PIN 20
 
-U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
+U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);  // R2: the OLED's header is at 6 o'clock on the perfboard
 
-const uint8_t PINS[3] = {4, 5, 6};  // UP, DOWN, SELECT
+#define BAT_PIN 6  // the battery through two 100k resistors, so the pin sees half of it
+const uint8_t PINS[3] = {9, 18, 14};  // UP, DOWN, SELECT. All on the header row that's soldered to the perfboard. GPIO9 is also BOOT: hold Up while plugging in USB to flash.
 enum { UP, DOWN, SEL };
 Button buttons[3];
 
@@ -274,10 +275,43 @@ void drawPhoneBattery(int x, int baseline) {
   u8g2.drawStr(x + 8, baseline, s);
 }
 
+uint32_t batteryMv, batteryAt;
+
+// ponytail: no filter capacitor and no charger sense, so the 16-sample average carries the noise
+// and the watch reads about 4.2 V (full) on USB. Wire VBUS to a pin if it should say "charging".
+void pollBattery() {
+  if (batteryAt && millis() - batteryAt < 30000) return;
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(BAT_PIN);
+  batteryMv = sum / 16 * 2;
+  batteryAt = millis();
+  Serial.printf("battery %lu mV\n", (unsigned long)batteryMv);
+}
+
+// ponytail: a straight line from 3.3 V (empty) to 4.2 V (full). A LiPo's curve is flatter in the
+// middle, so this reads a little low around half charge; use a lookup table if that matters.
+int batteryPercent() {
+  return constrain(((int)batteryMv - 3300) / 9, 0, 100);
+}
+
+// The watch's own battery: a cell lying on its side with 0-4 bars, blinking when empty.
+// Bars step every 150 mV from 3.4 V; a LiPo spends most of its charge between 3.6 and 4.0 V.
+void drawWatchBattery(int x, int top) {
+  int bars = constrain(((int)batteryMv - 3400) / 150, 0, 4);
+  if (!bars && millis() / 500 % 2) return;
+  u8g2.drawFrame(x, top, 15, 7);
+  u8g2.drawBox(x + 15, top + 2, 1, 3);
+  for (int i = 0; i < bars; i++) u8g2.drawBox(x + 2 + i * 3, top + 2, 2, 3);
+}
+
 void drawFace() {
+  drawWatchBattery(74, 1);
   struct tm tm;
   bool known = localTime(&tm);
   u8g2.setFont(u8g2_font_5x8_tf);
+  char pct[6];
+  snprintf(pct, sizeof pct, "%d%%", batteryPercent());
+  u8g2.drawStr(72 - u8g2.getStrWidth(pct), 8, pct);
   if (known) {
     char date[16];
     formatDate(tm, date, sizeof date);
@@ -386,6 +420,7 @@ void drawFaceCard(int dy) {
     u8g2.drawStr(CARD_X + LOGO_SIZE + 3, dy + 56, temp.c_str());
   }
   if (connected && hasPhoneBattery) drawPhoneBattery(CARD_X + 50, dy + 56);
+  drawWatchBattery(CARD_X + 66, dy + 8);
   drawSpine("WATCH", dy);
 }
 
@@ -536,5 +571,6 @@ void loop() {
   pollPhone();
   pollButtons();
   pollIdle();
+  pollBattery();
   if (!screenOff) draw();
 }

@@ -1,0 +1,93 @@
+# Perfboard watch: as-built measurements
+
+Caliper readings of the real board, used by `case.py`. Update this file first, then the constant it names.
+
+## How to read the numbers
+
+- Hold the board screen up, buttons on the right.
+- **Left edge** = the USB side (9 o'clock). **Top edge** = above the OLED (12 o'clock). Neither will be cut.
+- **Heights** are from the **underside of the perfboard**: up is positive, down (toward the wrist) is negative.
+- **Positions** are from the left edge (x) and the top edge (row), in mm. `case.py` uses the same origin.
+- The right side (edge-connector strip) and the bottom (lettered strip) will be cut off, so nothing is measured from them.
+
+## Heights
+
+| What | Value | In `case.py` | Notes |
+|---|---|---|---|
+| Board thickness | 1.6 | `BOARD_T` | |
+| Button stem tip, not pressed | +7.5 | `STEM_TOP` | red cap |
+| OLED glass top, wire end (6 o'clock) | +6.7 | `GLASS_TOP` (via `OLED_Z`) | |
+| OLED glass top, far end (12 o'clock) | +5.3 | not modelled | the OLED droops 1.4 mm; the window clears it |
+| Wires on the OLED pins, highest point | +8.5 to +8.6 | `WIRE_TOP` = 8.6 | can't be flattened; sets the case face height |
+| ESP32 outer face | -3.0 to -3.3 | `ESP_FACE` = -3.54 | model is 0.24 deeper; harmless, the battery sets the back |
+| ESP32 board alone | 1.2 thick | | |
+| USB-C shell bottom | -7.4 | `USB` z0 = `BOARD_T` - 9.0 | read as 9.0 from the board's top face, jaws at the port |
+
+Discarded: 13.9 mm from the glass to the USB bottom. The jaws were about 20 mm apart along the board, so the reading was skewed.
+
+## Buttons
+
+Body is 5.8 mm square. All three line up left to right.
+
+| Reading | Value |
+|---|---|
+| Left edge to right side of the bodies | 46.1 |
+| Top edge to upper side of Up / Select / Down | 6.9 / 17.0 / 25.6 |
+| Upper side of Up to lower side of Select | 16.0 |
+| Upper side of Select to lower side of Down | 14.5 |
+| Upper side of Up to lower side of Down | 24.7 |
+
+Derived centres, in `case.py` as `BUTTON_X` and `BUTTON_ROWS`:
+
+| Button | x (from left edge) | row (from top edge) |
+|---|---|---|
+| Up | 43.2 | 9.8 |
+| Select | 43.2 | 20.0 |
+| Down | 43.2 | 28.7 |
+
+- Up to Select is 10.2 mm (4 holes), as planned. Select to Down is 8.7 mm (3.5 holes), not the planned 10.16.
+- x is 1.3 mm more than the hole-grid model (41.91), so the left margin of the real board is about half a hole spacing wider than modelled.
+- Up and Select sit 2.2 mm further from the top edge than the hole-grid model: about one row lower than the plan (see OLED below: the top margin itself is as modelled).
+
+## OLED
+
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Top edge to the lower side of the glass | 28.9 | `GLASS` row1 (model had 29.0) |
+| Top edge to the lower side of the blue OLED board | 34.6 | the "OLED" box in `parts_inside` (model had 36.1) |
+| Top edge to the upper side of the blue OLED board | 0 (flush) | the "OLED" box starts at row 0 (model had 2.6). Seen on the first fit test: the shell's hold-down rib hit the OLED |
+| Left edge to the right side of the glass | 36.8 | `GLASS` x1 (model had 34.2) |
+| Glass, left to right | 34.3 | `GLASS` x0 = 36.8 - 34.3 = 2.5 (model had 33.0 wide) |
+| Glass, top to bottom | 18.4 | not used: the whole glass piece should be about 23. Probably the dark screen area only; to confirm |
+
+In rows the glass is within 0.1 mm of the hole-grid model, so the top margin is as modelled. In x the glass is 1.3 mm right of the model, the same as the buttons: the first column of holes is 2.54 mm from the left edge, not 1.27. `case.py` carries this as `XO` = 1.27, added to every hole-placed part (ESP32, USB, slider, wires, posts). The buttons' 2.2 mm row offset is therefore the buttons themselves: Up and Select sit about one row lower than the plan.
+
+## USB port
+
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Top edge to the far side of the USB shell (underneath) | 33.2 | `USB` row1 (model had 33.21) |
+| USB shell width | 9.0 | `USB` row0 = 33.2 - 9.0 = 24.2 (model had 8.0 wide) |
+
+## Still to measure
+
+The screen window and buttons are measured. The USB opening, wire pocket, slider slot and board outline are still placed from the hole grid (shifted by `XO`), not measured.
+
+- Top edge to the upper side of the whole glass piece (`GLASS` row0 is still the model's 6.0)
+
+5. USB opening: sticks out past the left edge, flush, or inside, and by how much
+6. Wire bundle on top: left edge to its left and right ends; top edge to its upper and lower sides (`WIRES` is a photo estimate)
+7. Underside to the tallest wire loop or joint
+8. Battery: length, width, thickness
+9. After cutting: board width (left edge to the new right edge) and height (top edge to the new bottom edge)
+10. Slider, once fitted: left edge and top edge to its body, lever height, which way the lever moves
+
+## Build notes
+
+- First fit test (uncut) did not seat: the 12 o'clock rib ran the full width over rows 0.2 to 2.3, where the OLED board is. The rib is now only on the bare corner above Up (x 38.5 to 46.5).
+- The slide switch is not fitted yet (as of step 9).
+- The case face is flat at 9.3 mm rather than ridged over the wires: the shell prints face down.
+- Second fit test (rib moved) seated. Seen through the face: the three stems sat about 1.3 mm nearer 12 o'clock than their tabs, and about 1.5 mm of blue OLED board showed below the glass in the window. So the readings taken from the top edge (buttons, glass) are about 1.3 mm larger than where the parts sit in the case. Cause not found. `case.py` carries this as `FIT` = -1.3 on `BUTTON_ROWS`, `GLASS` rows and the wire pocket's upper side. To confirm: clamp top edge to the lower side of Up's body (expect about 11.4; 12.7 would mean the original readings were right).
+- Same test: a gap stayed between the board's left edge and the left wall. The OLED wires reach further left than the pocket did; the pocket now runs to the left wall (`WIRES` x0 = 0.2).
+- Button pads are now 3.0 x 4.4 mm bars instead of 3 mm discs.
+- Third fit test: buttons line up. Side photo: the gap from stem to face is about 0.3 mm larger at Up than at Select, and smaller at Down, so the board tilts away from the face at 12 o'clock (estimated from a photo, not measured). Up needed a hard push. `PAD_GAP` now makes Up's pad 0.3 mm longer. `TAB_T` stays 0.8: the user found the bending force fine on Select and Down, only the distance at Up was wrong.

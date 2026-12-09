@@ -18,19 +18,21 @@ P = 2.54
 XO = 1.27                                              # measured: the first column of holes is 2.54 mm from the left edge, not 1.27
 def hx(c): return 1.27 + XO + P * (c - 1)
 def hr(r): return 1.27 + P * (r - 1)
-BOARD_W, BOARD_H, BOARD_T = 18 * P + XO, 15 * P, 1.6   # width and height are provisional until the board is cut
+BOARD_W, BOARD_H, BOARD_T = 49.0, 15 * P, 1.6         # width: the planned cut line, clear of the slider's 48.5. Both provisional until the board is cut
 OLED_Z, OLED_PCB_T, GLASS_T = 4.0, 1.2, 1.5           # measured: glass top 6.7 at the header end (5.3 at the drooping 12 o'clock end)
 FIT = -1.3                                             # second fit test: everything measured from the top edge sat 1.3 mm nearer 12 o'clock than its reading
 GLASS = (2.5, 36.8, 9.5 + FIT, 28.9 + FIT)             # upper edge derived from the fit test: window was 3.5 mm past the glass, bottom edges align
 GLASS_TOP, WIRE_TOP = OLED_Z + OLED_PCB_T + GLASS_T, 8.6   # WIRE_TOP measured: the wires arch over the OLED's joints and won't flatten
-WIRES = (0.2, 34.0 + XO, 32.0 + FIT, 38.9)                       # that bundle: x0, x1, row0, row1. Estimated from a photo: measure and fix
+WIRES = (0.2, 33.1, 31.0 + FIT, 38.9)                  # that bundle: x0, x1, row0, row1. x1 and row0 measured; nothing hangs past the 6 o'clock edge
 BUTTON_ROWS = [9.8 + FIT, 20.0 + FIT, 28.7 + FIT]                      # measured from the top edge: Up, Select, Down (MEASUREMENTS.md)
 BUTTON_X, STEM_TOP, STEM_D = 43.2, 7.5, 3.5            # measured from the left edge; 5.8 mm square bodies, stems up
-SLIDER_X, SLIDER_ROW, LEVER_TOP = 41.91 + XO, 33.1 + FIT, 8.0   # switch centre: measured 31.0–35.2 mm from board top edge
+SLIDER_BODY, LEVER_X = (39.7, 48.5), (42.7, 45.6)      # measured from the left edge: metal body, and the lever's whole travel (1.5 wide, slides 1.4)
+SLIDER_X, SLIDER_ROW, LEVER_TOP = sum(LEVER_X) / 2, 33.1 + FIT, 8.7   # slot centred on the lever's travel; body 31.0–35.2 from the top edge; lever tip measured
 ESP_FACE = -3.54                                       # ESP32's wrist face (header plastic is 2.54 + 1 mm PCB)
 USB = (-1.5 + XO, 6.0 + XO, 24.2, 33.2, BOARD_T - 9.0, ESP_FACE)  # USB-C shell: x0, x1, row0, row1, z0, z1. rows and z0 measured (9.0 below the board's top face); x from the hole grid
-BATT_TOP, BATT_T = -0.8, 5.2                           # 502030P under the board: 0.8 mm for tape and flush joints, 5 mm cell + 0.2 for swelling
-LOWEST = min(ESP_FACE - 1.1, BATT_TOP - BATT_T)        # the back plate's inside sits under these; the USB shell goes deeper, into a pocket
+BATT_TOP, BATT_T = 0.0, 4.7                            # 502030P taped flat to the underside: measured 4.5 thick (bottom at -4.5), + 0.2 for swelling
+UNDER = 5.3 - 10.3                                     # tallest wire or joint underneath: 10.3 below the glass, assumed from its far (lower) end
+LOWEST = min(ESP_FACE - 1.1, BATT_TOP - BATT_T, UNDER) # the back plate's inside sits under these; the USB shell goes deeper, into a pocket
 
 # ---- the case ----
 GAP, WALL, TOP_T, BACK_T = 0.3, 2.0, 1.2, 1.2
@@ -43,7 +45,7 @@ TOP_OUT = max(GLASS_TOP + 0.3,                         # the glass stands in the
 TOP_IN = TOP_OUT - TOP_T
 BACK_IN = LOWEST - 0.3
 BACK_OUT = min(BACK_IN - BACK_T, USB[4] - 0.3 - 0.4)   # 0.4 mm of plate left under the USB shell's pocket
-IX0, IX1 = -GAP, 46.26 + XO + GAP                           # the slider overhangs the board edge by 0.54 mm
+IX0, IX1 = -GAP, max(BOARD_W, SLIDER_BODY[1]) + GAP
 IR0, IR1 = -GAP, BOARD_H + 1.0                         # 1 mm at 6 o'clock: the button wires run along that edge
 OX0, OX1 = IX0 - WALL, IX1 + WALL
 OR0, OR1 = IR0 - WALL - LUG, IR1 + WALL + LUG
@@ -182,11 +184,11 @@ def parts_inside():
         "edge wires": bx(12.5 + XO, 33.0 + XO, 37.0, 38.9, BOARD_T - 0.3, 2.9),   # button wires along the 6 o'clock edge, top side
         "buttons": sum((bx(BUTTON_X - 2.9, BUTTON_X + 2.9, r - 3, r + 3, BOARD_T, 4.85) + cyl(BUTTON_X, r, 4.85, STEM_TOP + g - 0.15, STEM_D)   # each stem drawn where its pad expects it
                         for r, g in zip(BUTTON_ROWS, PAD_GAP)), bx(0, 0.01, 0, 0.01, 0, 0.01)),
-        "slider": bx(37.56 + XO, 46.26 + XO, 31.0 + FIT, 35.2 + FIT, BOARD_T, 5) + bx(39.9 + XO, 42.9 + XO, SLIDER_ROW - 0.9, SLIDER_ROW + 0.9, 5, LEVER_TOP),
+        "slider": bx(*SLIDER_BODY, 31.0 + FIT, 35.2 + FIT, BOARD_T, 5) + bx(*LEVER_X, SLIDER_ROW - 0.9, SLIDER_ROW + 0.9, 5, LEVER_TOP),
         "row 15 pins": bx(0.6 + XO, 24.8 + XO, hr(15) - 0.5, hr(15) + 0.5, BOARD_T, 3.6),
         "ESP32": bx(XO, 25.6 + XO, 20.21, 38.21, ESP_FACE - 1.1, 0),
         "USB-C": bx(USB[0], USB[1], USB[2], USB[3], USB[4], USB[5]),
-        "battery": bx(4, 36.2, 0, 19.8, BATT_TOP - BATT_T, BATT_TOP),   # 502030P is 32 mm with its protection board
+        "battery": bx(4, 34.0, 0, 19.2, BATT_TOP - BATT_T, BATT_TOP),   # measured 30 x 19.2; placement under the board still estimated
         "resistors": bx(26.4 + XO, 32.7 + XO, 20.5, 24.7, -2.2, 0),
         "joints": sum(joints[1:], joints[0]),
     }

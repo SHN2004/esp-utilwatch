@@ -54,7 +54,7 @@ Derived centres, in `case.py` as `BUTTON_X` and `BUTTON_ROWS`:
 | Reading | Value | In `case.py` |
 |---|---|---|
 | Top edge to the lower side of the glass | 28.9 | `GLASS` row1 (model had 29.0) |
-| Fit-test window upper edge past the OLED glass upper edge | 3.5 | user-reported; bottom edges align |
+| Fit-test window upper edge past the OLED glass upper edge | 3.5 | `GLASS` row0 = 9.5 (was 6.0); bottom edges align |
 | Top edge to the lower side of the blue OLED board | 34.6 | the "OLED" box in `parts_inside` (model had 36.1) |
 | Top edge to the upper side of the blue OLED board | 0 (flush) | the "OLED" box starts at row 0 (model had 2.6). Seen on the first fit test: the shell's hold-down rib hit the OLED |
 | Left edge to the right side of the glass | 36.8 | `GLASS` x1 (model had 34.2) |
@@ -72,30 +72,51 @@ In rows the glass is within 0.1 mm of the hole-grid model, so the top margin is 
 
 ## Slide switch
 
-| Reading | Value |
-|---|---|
-| Top edge to upper edge of metal body | 31.0 | measured on fitted board |
-| Top edge to lower edge of metal body | 35.2 | measured on fitted board |
-| Metal body height along rows | 4.2 | derived |
-| Metal body centre from top edge | 33.1 | derived; `SLIDER_ROW` |
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Top edge to upper / lower edge of metal body | 31.0 / 35.2 | `SLIDER_ROW` = 33.1 (centre) |
+| Left edge to left / right end of metal body | 39.7 / 48.5 | `SLIDER_BODY`. Sets the inner right wall: the cut must stay right of 48.5 |
+| Lever slid left: left edge to its left / right side | 42.7 / 44.2 | `LEVER_X`; lever is 1.5 wide |
+| Lever slid right: left edge to its right side | 45.6 | `LEVER_X`; travel 1.4, the slot is centred on 44.15 |
+| Underside of board to lever tip | 8.7 | `LEVER_TOP` (model had 8.0) |
+
+The lever moves along x (left to right).
+
+## OLED wire bundle (top side, along 6 o'clock)
+
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Left edge to the bundle's right end | 33.1 | `WIRES` x1 (photo estimate was 35.3) |
+| Top edge to the bundle's upper side | 31.0 | `WIRES` row0 |
+| Past the bottom edge | nothing | |
+
+## Underside
+
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Battery label | 502030P | |
+| Battery, itself | 30 x 19.2 x 4.5 | `BATT_T` = 4.5 + 0.2 for swelling |
+| OLED glass far end (+5.3) to battery bottom | 9.8 | bottom at -4.5, so the battery sits flat on the board: `BATT_TOP` = 0 |
+| OLED glass to the tallest wire or joint underneath | 10.3 | `UNDER` = -5.0, **assuming the jaw was on the far end**; from the wire end it would be -3.6 |
+| OLED top to USB-C shell bottom | 14.1 | agrees with the USB at -7.4 (glass at +6.7); no change |
+| USB-C shell vs left edge | flush | as modelled |
+
+Battery placement under the board (x 4 to 34, rows 0 to 19.2) is still estimated.
+
+## Check on `FIT`
+
+Top edge to the lower side of Up's body: 12.2. That is 0.5 mm less than the original readings give (6.9 + 5.8 = 12.7), not the 1.3 mm `FIT` applies. The third fit test showed the buttons lined up with `FIT` = -1.3, so the fit test wins and `FIT` stays.
 
 ## Still to measure
 
-The screen window and buttons are measured. The USB opening, wire pocket, slider slot and board outline are still placed from the hole grid (shifted by `XO`), not measured.
+After the right side is cut (planned at 49.0 from the left edge, `BOARD_W`):
 
-- Top edge to the upper side of the whole glass piece (`GLASS` row0 is still the model's 6.0)
-
-5. USB opening: sticks out past the left edge, flush, or inside, and by how much
-6. Wire bundle on top: left edge to its left and right ends; top edge to its upper and lower sides (`WIRES` is a photo estimate)
-7. Underside to the tallest wire loop or joint
-8. Battery: length, width, thickness
-9. After cutting: board width (left edge to the new right edge) and height (top edge to the new bottom edge)
-10. Slider, once fitted: left edge and top edge to its body, lever height, which way the lever moves
+1. Width: left edge to the new right edge
+2. Height: top edge to bottom edge, at the left and right ends
 
 ## Build notes
 
 - First fit test (uncut) did not seat: the 12 o'clock rib ran the full width over rows 0.2 to 2.3, where the OLED board is. The rib is now only on the bare corner above Up (x 38.5 to 46.5).
-- The slide switch is not fitted yet (as of step 9).
 - The case face is flat at 9.3 mm rather than ridged over the wires: the shell prints face down.
 - Second fit test (rib moved) seated. Seen through the face: the three stems sat about 1.3 mm nearer 12 o'clock than their tabs, and about 1.5 mm of blue OLED board showed below the glass in the window. So the readings taken from the top edge (buttons, glass) are about 1.3 mm larger than where the parts sit in the case. Cause not found. `case.py` carries this as `FIT` = -1.3 on `BUTTON_ROWS`, `GLASS` rows and the wire pocket's upper side. To confirm: clamp top edge to the lower side of Up's body (expect about 11.4; 12.7 would mean the original readings were right).
 - Same test: a gap stayed between the board's left edge and the left wall. The OLED wires reach further left than the pocket did; the pocket now runs to the left wall (`WIRES` x0 = 0.2).

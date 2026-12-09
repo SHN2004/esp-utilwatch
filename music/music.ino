@@ -12,7 +12,8 @@
 //           DOWN tap = next track,     hold = volume down (ramps)
 //           SELECT tap = play/pause
 // Left alone, it goes to the watch face and dims, then turns the screen off. The first
-// press after that only wakes it.
+// press after that only wakes it. When the battery runs low it says so and sleeps until it's
+// charged, so it never runs the cell flat.
 // Wiring: same as buttons_test (GPIO 4/5/6 to GND) + the OLED on 19/20.
 
 #include <Arduino.h>
@@ -22,6 +23,7 @@
 #include <BLESecurity.h>
 #include <freertos/stream_buffer.h>
 #include <time.h>
+#include <esp_sleep.h>
 #include "button.h"
 #include "gb.h"
 #include "logos.h"
@@ -276,16 +278,55 @@ void drawPhoneBattery(int x, int baseline) {
 }
 
 uint32_t batteryMv, batteryAt;
+const int SHUTOFF_MV = 3300;   // on battery and below this twice in a row: sleep until charged
+const int RESUME_MV = 3500;    // asleep: wake once B+ is back above this; a charger lifts it there within minutes
+const uint64_t RECHECK_US = 60 * 1000000ULL;  // asleep: look at the battery this often
+uint32_t batteryHistory[4];  // the last four readings, 30 s apart
+uint8_t historyAt;
+bool charging;
+const int CHARGE_RISE_MV = 10;  // a rise this big over 2 minutes counts as charging; raise it if noise trips it
 
-// ponytail: no filter capacitor and no charger sense, so the 16-sample average carries the noise
-// and the watch reads about 4.2 V (full) on USB. Wire VBUS to a pin if it should say "charging".
-void pollBattery() {
-  if (batteryAt && millis() - batteryAt < 30000) return;
+uint32_t readBatteryMv() {
   uint32_t sum = 0;
   for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(BAT_PIN);
-  batteryMv = sum / 16 * 2;
+  return sum / 16 * 2;
+}
+
+// Deep sleep, waking every minute to check the battery (setup() goes straight back to sleep
+// until it's charged). The buttons can't wake it: none of them is on a low-power GPIO (0-7).
+void sleepUntilCharged(bool say) {
+  if (say) {
+    u8g2.setPowerSave(0);
+    u8g2.setContrast(BRIGHT_CONTRAST);
+    u8g2.clearBuffer();
+    u8g2.setFont(u8g2_font_6x13B_tf);
+    u8g2.drawStr(0, 24, "Battery empty");
+    u8g2.setFont(u8g2_font_5x8_tf);
+    u8g2.drawStr(0, 40, "Plug in USB to charge");
+    u8g2.sendBuffer();
+    Serial.println("battery empty, sleeping until charged");
+    delay(4000);
+    u8g2.setPowerSave(1);  // otherwise the screen is already off, and not set up yet after a wake
+  }
+  esp_sleep_enable_timer_wakeup(RECHECK_US);
+  esp_deep_sleep_start();
+}
+
+// ponytail: no charger status pin, so "charging" means a computer on USB, or B+ climbing over the
+// last 2 minutes (a wall charger shows after about 2 min). Wire the 5V pin through a divider to a
+// free GPIO for an instant answer. No filter capacitor either, so the 16-sample average carries the noise.
+void pollBattery() {
+  if (batteryAt && millis() - batteryAt < 30000) return;
+  batteryMv = readBatteryMv();
   batteryAt = millis();
-  Serial.printf("battery %lu mV\n", (unsigned long)batteryMv);
+  uint32_t old = batteryHistory[historyAt];
+  batteryHistory[historyAt] = batteryMv;
+  historyAt = (historyAt + 1) % 4;
+  charging = Serial.isPlugged() || (old && (int)batteryMv - (int)old >= CHARGE_RISE_MV);
+  Serial.printf("battery %lu mV%s\n", (unsigned long)batteryMv, charging ? " charging" : "");
+  static uint8_t lows;  // two low readings in a row, so one noisy reading can't turn the watch off
+  lows = !charging && (int)batteryMv < SHUTOFF_MV ? lows + 1 : 0;
+  if (lows >= 2) sleepUntilCharged(true);
 }
 
 // ponytail: a straight line from 3.3 V (empty) to 4.2 V (full). A LiPo's curve is flatter in the
@@ -296,9 +337,13 @@ int batteryPercent() {
 
 // The watch's own battery: a cell lying on its side with 0-4 bars, blinking when empty.
 // Bars step every 150 mV from 3.4 V; a LiPo spends most of its charge between 3.6 and 4.0 V.
+// While charging, the bars fill up one by one from the current level, like a phone's, until the
+// cell is really full: four bars start at 4.0 V but a LiPo charges to 4.2 V.
+const int CHARGED_MV = 4150;
 void drawWatchBattery(int x, int top) {
   int bars = constrain(((int)batteryMv - 3400) / 150, 0, 4);
-  if (!bars && millis() / 500 % 2) return;
+  if (charging && (int)batteryMv < CHARGED_MV) { int from = min(bars, 3); bars = from + millis() / 500 % (5 - from); }
+  else if (!bars && millis() / 500 % 2) return;
   u8g2.drawFrame(x, top, 15, 7);
   u8g2.drawBox(x + 15, top + 2, 1, 3);
   for (int i = 0; i < bars; i++) u8g2.drawBox(x + 2 + i * 3, top + 2, 2, 3);
@@ -467,10 +512,14 @@ void drawHome() {
 }
 
 void draw() {
+  static uint8_t shown[128 * 64 / 8];  // what the screen has now
   u8g2.clearBuffer();
   if (screen == FACE) drawFace();
   else if (screen == PLAYER) drawPlayer();
   else drawHome();
+  uint8_t *frame = u8g2.getBufferPtr();
+  if (memcmp(frame, shown, sizeof shown) == 0) return;  // same picture: skip the 1 KB I2C transfer
+  memcpy(shown, frame, sizeof shown);
   u8g2.sendBuffer();
 }
 
@@ -483,8 +532,8 @@ void wake() {
   dimmed = screenOff = false;
 }
 
-// ponytail: only the screen sleeps. The CPU and radio stay fully on so the phone stays connected;
-// use light sleep between frames when battery life on the LiPo becomes the problem.
+// ponytail: the CPU naps in delay() between loops and the radio stays on so the phone stays
+// connected; light sleep between loops is the next step if battery life is still short.
 void pollIdle() {
   uint32_t idle = millis() - lastInputAt;
   if (idle >= SLEEP_MS && !screenOff) {
@@ -539,12 +588,18 @@ void pollButtons() {
 }
 
 void setup() {
+  // Woken from a low-battery sleep: back to sleep unless it's been charged, before touching the screen.
+  bool fromSleep = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+  uint32_t bootMv = readBatteryMv();
+  if (fromSleep && (int)bootMv < RESUME_MV) sleepUntilCharged(false);
+  setCpuFrequencyMhz(80);  // plenty for this UI, and the lowest that keeps Bluetooth running
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);  // don't block on prints when nothing is reading the port
   while (!Serial && millis() < 3000) delay(10);  // up to 3 s for the Mac to open the port, so boot logs aren't lost
   for (int i = 0; i < 3; i++) pinMode(PINS[i], INPUT_PULLUP);
   u8g2.begin();
   u8g2.setFontMode(1);  // transparent, so one line of text can't blank part of another
+  if (!fromSleep && (int)bootMv < SHUTOFF_MV) sleepUntilCharged(true);  // switched on flat
   rxStream = xStreamBufferCreate(2048, 1);
   lastInputAt = millis();
 
@@ -572,5 +627,11 @@ void loop() {
   pollButtons();
   pollIdle();
   pollBattery();
-  if (!screenOff) draw();
+  static uint32_t drawnAt;
+  uint32_t now = millis();
+  if (!screenOff && now - drawnAt >= (dimmed ? 250 : 30)) {  // 30 ms: one step of the scrolling title
+    drawnAt = now;
+    draw();
+  }
+  delay(screenOff ? 50 : 10);  // let the CPU idle instead of spinning; a 50 ms wait still feels instant on a press
 }

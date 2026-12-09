@@ -119,7 +119,8 @@ class MainActivity : Activity() {
             return
         }
         info.text = """
-            Watch: ${listener.watch.status}${if (pairProblem.isEmpty()) "" else "\n$pairProblem"}
+            Watch: ${listener.watch.status}
+            Watch battery: ${listener.watch.battery?.let { if (it.charging) "charging, %.2f V".format(it.millivolts / 1000.0) else "${it.percent}%%, %.2f V".format(it.millivolts / 1000.0) } ?: "not heard yet"}${if (pairProblem.isEmpty()) "" else "\n$pairProblem"}
             Player: ${listener.player.ifEmpty { "none" }}
             Title: ${listener.title}
             Artist: ${listener.artist}

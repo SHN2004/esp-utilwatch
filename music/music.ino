@@ -82,19 +82,22 @@ class RxCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *c) override { xStreamBufferSend(rxStream, c->getData(), c->getLength(), 0); }
 };
 
-// Sends a music command: playpause, next, previous, volumeup or volumedown.
-// Gadgetbridge rejects anything else, and drops the character before '\n', hence "\r\n".
-void send(const char *cmd, const char *label) {
-  lastCmd = label;
-  lastCmdAt = millis();
-  Serial.printf("sent %s\n", cmd);
+// Sends one line to the phone. Gadgetbridge drops the character before '\n', hence lines end "\r\n".
+void notifyPhone(const char *msg, int len) {
   if (!connected) return;
-  char msg[48];
-  int len = snprintf(msg, sizeof msg, "{\"t\":\"music\",\"n\":\"%s\"}\r\n", cmd);
   for (int i = 0; i < len; i += 20) {  // 20 bytes fits the smallest Bluetooth packet; Gadgetbridge rejoins lines
     tx->setValue((uint8_t *)msg + i, min(20, len - i));
     tx->notify();
   }
+}
+
+// Sends a music command: playpause, next, previous, volumeup or volumedown. Gadgetbridge rejects anything else.
+void send(const char *cmd, const char *label) {
+  lastCmd = label;
+  lastCmdAt = millis();
+  Serial.printf("sent %s\n", cmd);
+  char msg[48];
+  notifyPhone(msg, snprintf(msg, sizeof msg, "{\"t\":\"music\",\"n\":\"%s\"}\r\n", cmd));
 }
 
 void setPosition(uint32_t seconds) {
@@ -324,6 +327,10 @@ void pollBattery() {
   historyAt = (historyAt + 1) % 4;
   charging = Serial.isPlugged() || (old && (int)batteryMv - (int)old >= CHARGE_RISE_MV);
   Serial.printf("battery %lu mV%s\n", (unsigned long)batteryMv, charging ? " charging" : "");
+  // Bangle.js's status line, so the phone app (and Gadgetbridge) can log the watch's battery.
+  char msg[64];
+  notifyPhone(msg, snprintf(msg, sizeof msg, "{\"t\":\"status\",\"bat\":%d,\"volt\":%.3f,\"chg\":%d}\r\n",
+                            batteryPercent(), batteryMv / 1000.0, charging));
   static uint8_t lows;  // two low readings in a row, so one noisy reading can't turn the watch off
   lows = !charging && (int)batteryMv < SHUTOFF_MV ? lows + 1 : 0;
   if (lows >= 2) sleepUntilCharged(true);
@@ -354,9 +361,11 @@ void drawFace() {
   struct tm tm;
   bool known = localTime(&tm);
   u8g2.setFont(u8g2_font_5x8_tf);
-  char pct[6];
-  snprintf(pct, sizeof pct, "%d%%", batteryPercent());
-  u8g2.drawStr(72 - u8g2.getStrWidth(pct), 8, pct);
+  if (!charging) {  // the charger lifts B+, so a percent read while charging overstates the cell; the bars say charging
+    char pct[6];
+    snprintf(pct, sizeof pct, "%d%%", batteryPercent());
+    u8g2.drawStr(72 - u8g2.getStrWidth(pct), 8, pct);
+  }
   if (known) {
     char date[16];
     formatDate(tm, date, sizeof date);

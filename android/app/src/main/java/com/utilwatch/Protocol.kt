@@ -12,6 +12,8 @@ private const val MAX_TEXT = 64  // artist and track at 6 bytes a character plus
 private const val MIN_CONTRAST_RANGE = 32  // flatter covers aren't stretched, it would only amplify noise
 private val COMMANDS = setOf("playpause", "next", "previous", "volumeup", "volumedown")
 private val COMMAND_FIELD = Regex(""""n"\s*:\s*"(\w+)"""")
+private val STATUS_TYPE = Regex(""""t"\s*:\s*"status"""")
+private fun number(line: String, name: String) = Regex(""""$name"\s*:\s*([0-9.]+)""").find(line)?.groupValues?.get(1)
 private val WEATHER_TEMP = Regex(""""temperature_2m"\s*:\s*(-?[0-9.]+)""")
 private val WEATHER_CODE = Regex(""""weather_code"\s*:\s*([0-9]+)""")
 
@@ -70,6 +72,15 @@ fun parseWeather(json: String): Pair<Int, String>? {
 
 /** The command in a line from the watch, or null if it isn't one we know. */
 fun parseCommand(line: String) = COMMAND_FIELD.find(line)?.groupValues?.get(1)?.takeIf { it in COMMANDS }
+
+/** The watch's own battery, from its Bangle.js status line. While charging, the volts read high. */
+data class WatchBattery(val millivolts: Int, val percent: Int, val charging: Boolean)
+
+fun parseStatus(line: String): WatchBattery? {
+    if (!STATUS_TYPE.containsMatchIn(line)) return null
+    val volts = number(line, "volt")?.toDoubleOrNull() ?: return null
+    return WatchBattery((volts * 1000).toInt(), number(line, "bat")?.toIntOrNull() ?: 0, number(line, "chg") == "1")
+}
 
 fun xbmPixel(xbm: ByteArray, x: Int, y: Int) = xbm[y * ART_BYTES_PER_ROW + x / 8].toInt() shr (x % 8) and 1 == 1
 

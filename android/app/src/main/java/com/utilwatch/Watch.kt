@@ -46,10 +46,13 @@ class Watch(
     var status = "Not started"
         private set
     val connected get() = rx != null
+    var battery: WatchBattery? = null  // the watch's latest status line
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
     private val prefs = context.getSharedPreferences("watch", Context.MODE_PRIVATE)
+    private val batteryLog = BatteryLog(context.filesDir)
     private var started = false
     private var gatt: BluetoothGatt? = null
     private var rx: BluetoothGattCharacteristic? = null
@@ -196,9 +199,15 @@ class Watch(
                     if (incoming.length < MAX_COMMAND_LINE) incoming.append(b.toInt().toChar())
                     continue
                 }
-                parseCommand(incoming.toString())?.let {
+                val line = incoming.toString()
+                parseCommand(line)?.let {
                     Log.i(TAG, "command $it")
                     onCommand(it)
+                }
+                parseStatus(line)?.let {
+                    battery = it
+                    batteryLog.add(it)
+                    Log.i(TAG, "watch battery ${it.millivolts} mV ${it.percent}%${if (it.charging) " charging" else ""}")
                 }
                 incoming.clear()
             }

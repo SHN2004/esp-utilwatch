@@ -114,4 +114,11 @@ class ProtocolTest {
         assertNull(parseCommand("{\"t\":\"music\",\"n\":\"reboot\"}"))
         assertNull(parseCommand("garbage"))
     }
+
+    @Test fun watchStatusIsParsed() {
+        assertEquals(WatchBattery(3852, 61, false), parseStatus("{\"t\":\"status\",\"bat\":61,\"volt\":3.852,\"chg\":0}\r"))
+        assertEquals(true, parseStatus("{\"t\":\"status\",\"bat\":20,\"volt\":3.522,\"chg\":1}")?.charging)
+        assertNull(parseStatus("{\"t\":\"music\",\"n\":\"next\"}"))
+        assertNull(parseCommand("{\"t\":\"status\",\"bat\":61,\"volt\":3.852,\"chg\":0}"))
+    }
 }

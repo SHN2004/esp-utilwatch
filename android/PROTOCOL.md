@@ -100,6 +100,20 @@ The same lines `send()` already notifies, in any chunk size. The phone splits on
 
 `n` is one of `playpause`, `next`, `previous`, `volumeup` or `volumedown`. Anything else is ignored.
 
+Every 30 seconds while connected, the watch also sends its own battery as Bangle.js's status line:
+
+```
+{"t":"status","bat":61,"volt":3.852,"chg":0}
+```
+
+`bat` is a percent, `volt` the cell in volts, `chg` 1 while charging. The charger lifts the reading, so `bat` and `volt` overstate the cell while `chg` is 1. The app logs each one (`adb logcat -s UtilWatch`) and appends it to a CSV in its own storage, about the last 1-2 days, which is how to measure the watch's drain:
+
+```bash
+adb shell run-as com.utilwatch cat files/battery-old.csv files/battery.csv
+```
+
+Each line is epoch milliseconds, millivolts, percent, and 1 while charging.
+
 ## What the firmware needs
 
 From reading the code, today's `music.ino` should already show title, artist and play state from this app, and its buttons should work, with no changes. This hasn't been run on the watch yet. To finish the planned screen it needs to:

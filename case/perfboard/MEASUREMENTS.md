@@ -54,6 +54,7 @@ Derived centres, in `case.py` as `BUTTON_X` and `BUTTON_ROWS`:
 | Reading | Value | In `case.py` |
 |---|---|---|
 | Top edge to the lower side of the glass | 28.9 | `GLASS` row1 (model had 29.0) |
+| Fit-test window upper edge past the OLED glass upper edge | 3.5 | user-reported; bottom edges align |
 | Top edge to the lower side of the blue OLED board | 34.6 | the "OLED" box in `parts_inside` (model had 36.1) |
 | Top edge to the upper side of the blue OLED board | 0 (flush) | the "OLED" box starts at row 0 (model had 2.6). Seen on the first fit test: the shell's hold-down rib hit the OLED |
 | Left edge to the right side of the glass | 36.8 | `GLASS` x1 (model had 34.2) |
@@ -68,6 +69,15 @@ In rows the glass is within 0.1 mm of the hole-grid model, so the top margin is 
 |---|---|---|
 | Top edge to the far side of the USB shell (underneath) | 33.2 | `USB` row1 (model had 33.21) |
 | USB shell width | 9.0 | `USB` row0 = 33.2 - 9.0 = 24.2 (model had 8.0 wide) |
+
+## Slide switch
+
+| Reading | Value |
+|---|---|
+| Top edge to upper edge of metal body | 31.0 | measured on fitted board |
+| Top edge to lower edge of metal body | 35.2 | measured on fitted board |
+| Metal body height along rows | 4.2 | derived |
+| Metal body centre from top edge | 33.1 | derived; `SLIDER_ROW` |
 
 ## Still to measure
 

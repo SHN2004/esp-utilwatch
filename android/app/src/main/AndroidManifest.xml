@@ -3,10 +3,12 @@
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation" />
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
+
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Pairing as a companion device: Android wakes the app when the watch is nearby and leaves it out of battery limits. -->
+    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
     <!-- Rough location, for the weather. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- For the weather, and because some players only give a cover's web address. -->
@@ -33,6 +35,15 @@
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".WatchNearby"
+            android:exported="true"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService" />
             </intent-filter>
         </service>
     </application>

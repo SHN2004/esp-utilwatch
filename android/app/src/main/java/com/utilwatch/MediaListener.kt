@@ -121,6 +121,7 @@ class MediaListener : NotificationListenerService() {
         registerReceiver(batteryChanged, IntentFilter(Intent.ACTION_BATTERY_CHANGED), RECEIVER_NOT_EXPORTED)
         scheduleTick()
         watch.start()
+        watch.nearby()  // usually rebound because the watch just came into range, so try straight away
     }
 
     override fun onListenerDisconnected() {

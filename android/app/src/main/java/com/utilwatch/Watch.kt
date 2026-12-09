@@ -9,10 +9,6 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanFilter
-import android.bluetooth.le.ScanResult
-import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -26,7 +22,7 @@ private val UART_TX = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
 private val NOTIFY_CONFIG = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
 // "Bangle.js UtilWatch" is what music/music.ino advertises until the firmware is renamed.
-private val WATCH_NAMES = listOf("UtilWatch", "Bangle.js UtilWatch")
+val WATCH_NAME = Regex("(Bangle\\.js )?UtilWatch").toPattern()
 private const val WANTED_MTU = 247
 private const val MIN_CHUNK = 20
 private const val RETRY_MS = 5000L
@@ -35,7 +31,8 @@ private const val FLUSH_LINE = "flush"
 private const val LOGGED_LINE = 120
 
 /**
- * The Bluetooth link to the watch. Finds it once by name, then lets Android reconnect to its address.
+ * The Bluetooth link to the watch. Pairing (MainActivity) gives it the watch's address; from then on
+ * Android reconnects whenever the watch is in range, and WatchNearby hurries it along.
  * Everything runs on the main thread, including the Bluetooth callbacks.
  */
 // Uses the older Bluetooth write calls because the replacements need Android 13 and these still work.
@@ -54,7 +51,6 @@ class Watch(
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
     private val prefs = context.getSharedPreferences("watch", Context.MODE_PRIVATE)
     private var started = false
-    private var scanning = false
     private var gatt: BluetoothGatt? = null
     private var rx: BluetoothGattCharacteristic? = null
     private var chunkSize = MIN_CHUNK
@@ -68,9 +64,7 @@ class Watch(
 
     fun start() {
         if (started) return
-        val granted = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        if (!granted) {
+        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             status = "Bluetooth permission needed"
             return
         }
@@ -81,18 +75,28 @@ class Watch(
     fun stop() {
         started = false
         main.removeCallbacksAndMessages(null)
-        if (scanning) adapter.bluetoothLeScanner?.stopScan(scanCallback)
-        scanning = false
         gatt?.close()
         linkDown()
         status = "Stopped"
     }
 
-    /** For a new or reflashed watch whose address changed. */
-    fun forget() {
+    /** The watch the user just paired. */
+    fun use(address: String) {
         stop()
-        prefs.edit().clear().apply()
+        prefs.edit().putString("address", address).apply()
         start()
+    }
+
+    /** Android has just seen the watch advertising: connect now instead of waiting for the slow background connect. */
+    fun nearby() {
+        val address = prefs.getString("address", null)
+        if (!started || address == null || !adapter.isEnabled || gatt != null && status != "Waiting for watch") return
+        Log.i(TAG, "watch nearby, connecting")
+        main.removeCallbacksAndMessages(null)
+        gatt?.close()
+        linkDown()
+        status = "Connecting"
+        connect(adapter.getRemoteDevice(address), autoConnect = false)  // times out after ~30 s and falls back to waiting
     }
 
     fun send(type: String, line: String) {
@@ -112,38 +116,14 @@ class Watch(
     private fun findOrConnect() {
         if (!started) return
         val address = prefs.getString("address", null)
-        val scanner = adapter.bluetoothLeScanner
-        if (!adapter.isEnabled || scanner == null) {
+        if (!adapter.isEnabled) {
             status = "Bluetooth is off"
             main.postDelayed({ findOrConnect() }, RETRY_MS)
-        } else if (address != null) {
+        } else if (address == null) {
+            status = "Not paired: tap Pair watch"
+        } else {
             status = "Waiting for watch"
             connect(adapter.getRemoteDevice(address), autoConnect = true)
-        } else {
-            status = "Looking for watch"
-            scanning = true
-            scanner.startScan(
-                WATCH_NAMES.map { ScanFilter.Builder().setDeviceName(it).build() },
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(),
-                scanCallback,
-            )
-        }
-    }
-
-    private val scanCallback = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) {
-            if (!scanning) return
-            scanning = false
-            adapter.bluetoothLeScanner?.stopScan(this)
-            Log.i(TAG, "found ${result.device.name} at ${result.device.address}")
-            prefs.edit().putString("address", result.device.address).apply()
-            connect(result.device, autoConnect = false)
-        }
-
-        override fun onScanFailed(errorCode: Int) {
-            Log.w(TAG, "scan failed: $errorCode")
-            scanning = false
-            main.postDelayed({ findOrConnect() }, RETRY_MS)
         }
     }
 

@@ -28,7 +28,8 @@ $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debu
 
 1. Open UtilWatch and allow Nearby devices, and approximate location if you want the weather. The app sends rounded coordinates to Open-Meteo to get it.
 2. Tap **Grant notification access** and turn on UtilWatch. If the switch is greyed out, go to the app's App info, open the ⋮ menu and choose **Allow restricted settings**.
-3. Play something. The app shows the title, artist, position and dithered cover, and connects to the watch by itself.
+3. Tap **Pair watch** with the watch switched on and pick it in Android's dialog. From then on Android wakes the app whenever the watch comes into range, so it reconnects by itself, even after the app was closed.
+4. Play something. The app shows the title, artist, position and dithered cover.
 
 ## See what it's doing
 
@@ -38,4 +39,4 @@ $ANDROID_HOME/platform-tools/adb logcat -s UtilWatch
 
 This logs each song change, where the cover came from, the cover as `#` and `.` characters, each line sent, and each command received.
 
-If the watch's address changes, tap **Find watch again**.
+For a different or reflashed watch whose address changed, tap **Pair again**.

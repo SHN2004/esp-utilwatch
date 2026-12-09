@@ -36,6 +36,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .now .count { font: 500 11px/1 var(--mono); color: var(--kapton); font-variant-numeric: tabular-nums; }
 .now h1 { margin: 0; font: 800 38px/1 var(--display); text-wrap: balance; letter-spacing: .005em; }
 .now p { margin: 0; max-width: 62ch; }
+.now a { color: var(--kapton); text-underline-offset: 2px; }
 .warn { border-left: 3px solid var(--kapton); background: var(--kapton-wash); padding: 9px 12px; }
 .warn.danger { border-color: var(--cut); background: rgba(255, 125, 110, .12); }
 
@@ -342,7 +343,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
     {
       t: "Check where the case lands", view: "underAngle2", x: 0.2, adds: ["posts"], focus: ["posts"],
       marks: [J(1, 1, "post"), J(18, 1, "post")],
-      text: "Nothing to solder here. The printed back plate has its own two posts and a block. They land on c1 r1, on c18 r1, and beside the ESP32 at c12–c13, r11–r12. Check that no wire or solder blob sits on those three spots, then follow the case page to close it up.",
+      text: "Nothing to solder here. The printed back plate has its own two posts and a block. They land on c1 r1, on c18 r1, and beside the ESP32 at c12–c13, r11–r12. Check that no wire or solder blob sits on those three spots, then follow the <a href=\"https://claude.ai/artifact/9Yj2BwXN7wbd9Z7wTaeHoU\" target=\"_blank\" rel=\"noopener\">case page</a> to close it up.",
       note: "If the plate won't close flat, a wire is under a post or the battery tape is too thick. Don't force it: it would press on the battery.",
     },
     {

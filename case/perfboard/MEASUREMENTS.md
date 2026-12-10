@@ -54,12 +54,13 @@ Derived centres, in `case.py` as `BUTTON_X` and `BUTTON_ROWS`:
 | Reading | Value | In `case.py` |
 |---|---|---|
 | Top edge to the lower side of the glass | 28.9 | `GLASS` row1 (model had 29.0) |
-| Fit-test window upper edge past the OLED glass upper edge | 3.5 | `GLASS` row0 = 9.5 (was 6.0); bottom edges align |
+| Fit-test window upper edge past the OLED glass upper edge | 3.5 | `GLASS` row0 moved 6.0 to 9.5; bottom edges align |
+| Fourth fit test: still a band above the dark area | about 1 | `GLASS` row0 = 28.9 - 18.4 = 10.5: the window now frames the dark area, not the whole glass |
 | Top edge to the lower side of the blue OLED board | 34.6 | the "OLED" box in `parts_inside` (model had 36.1) |
 | Top edge to the upper side of the blue OLED board | 0 (flush) | the "OLED" box starts at row 0 (model had 2.6). Seen on the first fit test: the shell's hold-down rib hit the OLED |
 | Left edge to the right side of the glass | 36.8 | `GLASS` x1 (model had 34.2) |
 | Glass, left to right | 34.3 | `GLASS` x0 = 36.8 - 34.3 = 2.5 (model had 33.0 wide) |
-| Glass, top to bottom | 18.4 | not used: the whole glass piece should be about 23. Probably the dark screen area only; to confirm |
+| Glass, top to bottom | 18.4 | the dark screen area: sets `GLASS` row0 |
 
 In rows the glass is within 0.1 mm of the hole-grid model, so the top margin is as modelled. In x the glass is 1.3 mm right of the model, the same as the buttons: the first column of holes is 2.54 mm from the left edge, not 1.27. `case.py` carries this as `XO` = 1.27, added to every hole-placed part (ESP32, USB, slider, wires, posts). The buttons' 2.2 mm row offset is therefore the buttons themselves: Up and Select sit about one row lower than the plan.
 
@@ -74,7 +75,7 @@ In rows the glass is within 0.1 mm of the hole-grid model, so the top margin is 
 
 | Reading | Value | In `case.py` |
 |---|---|---|
-| Top edge to upper / lower edge of metal body | 31.0 / 35.2 | `SLIDER_ROW` = 33.1 (centre) |
+| Top edge to upper / lower edge of metal body | 31.0 / 35.2 | `SLIDER_ROW` = 33.1 (centre), no `FIT` |
 | Left edge to left / right end of metal body | 39.7 / 48.5 | `SLIDER_BODY`. Sets the inner right wall: the cut must stay right of 48.5 |
 | Lever slid left: left edge to its left / right side | 42.7 / 44.2 | `LEVER_X`; lever is 1.5 wide |
 | Lever slid right: left edge to its right side | 45.6 | `LEVER_X`; travel 1.4, the slot is centred on 44.15 |
@@ -95,10 +96,10 @@ The lever moves along x (left to right).
 | Reading | Value | In `case.py` |
 |---|---|---|
 | Battery label | 502030P | |
-| Battery, itself | 30 x 19.2 x 4.5 | `BATT_T` = 4.5 + 0.2 for swelling |
+| Battery, itself | 30 x 19.2 x 4.5 | |
 | OLED glass far end (+5.3) to battery bottom | 9.8 | bottom at -4.5, so the battery sits flat on the board: `BATT_TOP` = 0 |
-| OLED glass to the tallest wire or joint underneath | 10.3 | `UNDER` = -5.0, **assuming the jaw was on the far end**; from the wire end it would be -3.6 |
-| OLED top to USB-C shell bottom | 14.1 | agrees with the USB at -7.4 (glass at +6.7); no change |
+| OLED glass to battery, second reading | 10.3 | `BATT_T` = 5.0: the deepest the two readings allow (-5.0), covers tilt and swelling |
+| OLED glass (wire end) to USB-C shell bottom | 14.1 | USB bottom at -7.4, as modelled |
 | USB-C shell vs left edge | flush | as modelled |
 
 Battery placement under the board (x 4 to 34, rows 0 to 19.2) is still estimated.
@@ -107,12 +108,18 @@ Battery placement under the board (x 4 to 34, rows 0 to 19.2) is still estimated
 
 Top edge to the lower side of Up's body: 12.2. That is 0.5 mm less than the original readings give (6.9 + 5.8 = 12.7), not the 1.3 mm `FIT` applies. The third fit test showed the buttons lined up with `FIT` = -1.3, so the fit test wins and `FIT` stays.
 
+## Board outline (cut)
+
+| Reading | Value | In `case.py` |
+|---|---|---|
+| Left edge to cut edge, near top / near bottom | 48.6 / 49.5 | `BOARD_W` = 49.5: the cut is angled, so the wall clears the wider end |
+| Top edge to bottom edge, left / right end | 40.6 / 40.0 | `BOARD_H` = 40.6 |
+
+The board is located by its left and top edges, so the extra room at the narrower corners doesn't let it shift.
+
 ## Still to measure
 
-After the right side is cut (planned at 49.0 from the left edge, `BOARD_W`):
-
-1. Width: left edge to the new right edge
-2. Height: top edge to bottom edge, at the left and right ends
+- Underside: board top face to the lowest wire loop or joint (not the battery, ESP32 or USB). Must be 6.6 or less
 
 ## Build notes
 
@@ -122,3 +129,5 @@ After the right side is cut (planned at 49.0 from the left edge, `BOARD_W`):
 - Same test: a gap stayed between the board's left edge and the left wall. The OLED wires reach further left than the pocket did; the pocket now runs to the left wall (`WIRES` x0 = 0.2).
 - Button pads are now 3.0 x 4.4 mm bars instead of 3 mm discs.
 - Third fit test: buttons line up. Side photo: the gap from stem to face is about 0.3 mm larger at Up than at Select, and smaller at Down, so the board tilts away from the face at 12 o'clock (estimated from a photo, not measured). Up needed a hard push. `PAD_GAP` now makes Up's pad 0.3 mm longer. `TAB_T` stays 0.8: the user found the bending force fine on Select and Down, only the distance at Up was wrong.
+- Fourth fit test (cut board): Up hard to press again. The 12 o'clock rib was taken to hold the face high there; `RIB_SHORT` = 0.5 lowers it (user's call, after 0.3 was suggested). Same test: the slider lever caught the slot, and the plate had to be pushed down over it; the slot now runs 1 mm further toward 6 o'clock.
+- Fifth fit test: the lever ground on the slot's 6 o'clock edge and barely reached the face. `FIT` doesn't apply to the slider: the slot is back at the measured 33.1, with 1 mm round the lever's travel and a 45-degree bevel on the face.

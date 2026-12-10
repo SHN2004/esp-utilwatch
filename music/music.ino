@@ -306,8 +306,12 @@ void sleepUntilCharged(bool say) {
     u8g2.drawStr(0, 24, "Battery empty");
     u8g2.setFont(u8g2_font_5x8_tf);
     u8g2.drawStr(0, 40, "Plug in USB to charge");
+    char mv[16];
+    uint32_t now = readBatteryMv();
+    snprintf(mv, sizeof mv, "%lu.%02lu V", (unsigned long)now / 1000, (unsigned long)now % 1000 / 10);
+    u8g2.drawStr(0, 56, mv);  // the reading that tripped it: tells a flat cell from a bad joint
     u8g2.sendBuffer();
-    Serial.println("battery empty, sleeping until charged");
+    Serial.printf("battery empty (%lu mV), sleeping until charged\n", (unsigned long)now);
     delay(4000);
     u8g2.setPowerSave(1);  // otherwise the screen is already off, and not set up yet after a wake
   }
@@ -319,6 +323,12 @@ void sleepUntilCharged(bool say) {
 // last 2 minutes (a wall charger shows after about 2 min). Wire the 5V pin through a divider to a
 // free GPIO for an instant answer. No filter capacitor either, so the 16-sample average carries the noise.
 void pollBattery() {
+  static bool wasPlugged;
+  if (Serial.isPlugged() != wasPlugged) {  // USB came or went: read now, and forget readings from the other state
+    wasPlugged = !wasPlugged;
+    memset(batteryHistory, 0, sizeof batteryHistory);
+    batteryAt = 0;
+  }
   if (batteryAt && millis() - batteryAt < 30000) return;
   batteryMv = readBatteryMv();
   batteryAt = millis();

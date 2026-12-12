@@ -121,6 +121,8 @@ The board is located by its left and top edges, so the extra room at the narrowe
 
 - Underside: board top face to the lowest wire loop or joint (not the battery, ESP32 or USB). Must be 6.6 or less
 
+`case.py` reserves a conservative underside wiring envelope down to the 6.6 mm limit, with 0.3 mm clearance above the back plate, and includes it in the collision check. This is a design limit, not a measurement of the assembled board; measure the real underside before printing if any lead may hang lower.
+
 ## Build notes
 
 - First fit test (uncut) did not seat: the 12 o'clock rib ran the full width over rows 0.2 to 2.3, where the OLED board is. The rib is now only on the bare corner above Up (x 38.5 to 46.5).
@@ -131,3 +133,4 @@ The board is located by its left and top edges, so the extra room at the narrowe
 - Third fit test: buttons line up. Side photo: the gap from stem to face is about 0.3 mm larger at Up than at Select, and smaller at Down, so the board tilts away from the face at 12 o'clock (estimated from a photo, not measured). Up needed a hard push. `PAD_GAP` now makes Up's pad 0.3 mm longer. `TAB_T` stays 0.8: the user found the bending force fine on Select and Down, only the distance at Up was wrong.
 - Fourth fit test (cut board): Up hard to press again. The 12 o'clock rib was taken to hold the face high there; `RIB_SHORT` = 0.5 lowers it (user's call, after 0.3 was suggested). Same test: the slider lever caught the slot, and the plate had to be pushed down over it; the slot now runs 1 mm further toward 6 o'clock.
 - Fifth fit test: the lever ground on the slot's 6 o'clock edge and barely reached the face. `FIT` doesn't apply to the slider: the slot is back at the measured 33.1, with 1 mm round the lever's travel and a 45-degree bevel on the face.
+- First full print (strong settings): the back plate's 6 o'clock hook snapped. Replaced by two more M2.5 × 5 countersunk screws in the 6 o'clock lugs (four in all). The back plate's centre pad hit a resistor beside the ESP32, so it's gone. Buttons were hard to press even with the board pushed against the face, so stiffness rather than gap: the tabs now hinge at x 49.5, not 47.8 (about 2.6× softer). The slider lever still sits 0.6 mm under the face. The face height is set by the OLED wires, so the lever gets a glued nub instead.

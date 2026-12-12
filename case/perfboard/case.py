@@ -1,5 +1,5 @@
 # Printable case for the perfboard watch (one-port layout, kicad/perfboard). Two parts: a shell printed
-# face down with flex buttons in its top, and a back plate with its own posts and a hook at 6 o'clock.
+# face down with flex buttons in its top, and a back plate with its own posts, held by a screw in each lug.
 #   uv run --with build123d python case/perfboard/case.py
 # Writes case/perfboard/build/: fit-test.stl (print first: the shell's top 7 mm), shell.stl, back.stl, and watch.glb + viewer.html to look at.
 #
@@ -19,6 +19,9 @@ XO = 1.27                                              # measured: the first col
 def hx(c): return 1.27 + XO + P * (c - 1)
 def hr(r): return 1.27 + P * (r - 1)
 BOARD_W, BOARD_H, BOARD_T = 49.5, 40.6, 1.6           # measured after cutting, the larger of each pair: 48.6-49.5 wide (top-bottom), 40.6-40.0 tall (left-right)
+UNDERSIDE_WIRE_DEPTH_LIMIT = 6.6                       # maximum from the board top face, per MEASUREMENTS.md
+UNDERSIDE_WIRE_BOTTOM = BOARD_T - UNDERSIDE_WIRE_DEPTH_LIMIT
+UNDERSIDE_WIRE_X = (4.0, 44.0)                         # conservative lead area; stays clear of the two c1/c18 support posts
 OLED_Z, OLED_PCB_T, GLASS_T = 4.0, 1.2, 1.5           # measured: glass top 6.7 at the header end (5.3 at the drooping 12 o'clock end)
 FIT = -1.3                                             # second fit test: everything measured from the top edge sat 1.3 mm nearer 12 o'clock than its reading
 GLASS = (2.5, 36.8, 10.5 + FIT, 28.9 + FIT)            # the dark screen area: lower edge 28.9, 18.4 tall. The top plate clears the glass by 1.4 mm, so the window can hide its blank border
@@ -35,7 +38,7 @@ LOWEST = min(ESP_FACE - 1.1, BATT_TOP - BATT_T)        # the back plate's inside
 
 # ---- the case ----
 GAP, WALL, TOP_T, BACK_T = 0.3, 2.0, 1.2, 1.2
-TAB_W, TAB_T, TAB_X0, TAB_X1, CUT = 5.0, 0.8, 38.9, 46.5 + XO, 0.6  # flex buttons: a tab cut into the top, hinged at the outer edge
+TAB_W, TAB_T, TAB_X0, TAB_X1, CUT = 5.0, 0.8, 38.9, 49.5, 0.6  # flex buttons: a tab cut into the top, hinged at the board's outer edge. Final print: too stiff hinged at 47.8, so it now reaches 1.7 mm further (about 2.6x softer)
 STRAP_W, LUG = 20.3, 6.2                               # 20 mm strap between lugs; how far the lugs reach past the body
 BAR_GAP, BAR_HOLE, BAR_DEPTH = 4.1, 1.2, 2.5           # spring bar: centre to body wall (3.2 mm clear for a threaded strap), tip hole, hole depth
 TOP_OUT = max(GLASS_TOP + 0.3,                         # the glass stands in the window, 0.3 mm below the face
@@ -43,6 +46,8 @@ TOP_OUT = max(GLASS_TOP + 0.3,                         # the glass stands in the
               WIRE_TOP + 0.1 + 0.6)                    # 0.6 mm of top left over the OLED's wires: they set the height, so the face stays flat to print on
 TOP_IN = TOP_OUT - TOP_T
 BACK_IN = LOWEST - 0.3
+UNDERSIDE_WIRE_CLEARANCE = UNDERSIDE_WIRE_BOTTOM - BACK_IN
+assert UNDERSIDE_WIRE_CLEARANCE >= 0.3 - 1e-9, "back plate leaves less than 0.3 mm for underside wires"
 BACK_OUT = min(BACK_IN - BACK_T, USB[4] - 0.3 - 0.4)   # 0.4 mm of plate left under the USB shell's pocket
 IX0, IX1 = -GAP, max(BOARD_W, SLIDER_BODY[1]) + GAP
 IR0, IR1 = -GAP, BOARD_H + GAP                         # the button wires along 6 o'clock (rows 37-38.9) are now inside the board's edge
@@ -52,8 +57,7 @@ CX = (OX0 + OX1) / 2
 BEVEL_TOP, BEVEL_BACK = 1.2, 0.6                       # 45-degree edges: round the face and the wrist side (both print on the bed)
 RIB_SHORT = 0.5                                        # fourth fit test: Up hard to press, the rib held the face high at 12 o'clock. Raise if Up still needs a deep push, lower if it sticks down
 PAD_GAP = [-0.15, 0.15, 0.15]                            # pad to stem, per button. Third fit test: Up's stem sat about 0.3 mm lower than the others (the board tilts), so its pad is 0.3 longer
-SCREWS = [(x, OR0 + 3.6) for x in (OX0 + 3.6, OX1 - 3.6)]   # M2.5 x 5 countersunk, from the back, in the 12 o'clock lugs
-HOOK = (26.0 + XO, 42.0 + XO, 1.0, 2.2)                          # 6 o'clock: x0, x1, lip height above the plate, tongue height
+SCREWS = [(x, r) for x in (OX0 + 3.6, OX1 - 3.6) for r in (OR0 + 3.6, OR1 - 3.6)]   # 4 x M2.5 x 5 countersunk, from the back, one in each lug. The 6 o'clock hook snapped on the final print
 PILOT_D, SCREW_D, HEAD_D, HEAD_T = 2.1, 2.8, 5.2, 1.2   # M2.5 cuts its own thread in the 2.1 mm pilot; 90-degree countersink
 
 
@@ -145,8 +149,6 @@ def shell():
     up, down = Polygon((-1.1, -0.9), (1.1, -0.9), (0, 1.0)), Polygon((-1.1, 0.9), (1.1, 0.9), (0, -1.0))
     for r, mark in zip(BUTTON_ROWS, (up, Circle(0.9), down)):
         s -= Pos(BUTTON_X, -r, TOP_OUT - 0.3) * extrude(mark, 1, dir=(0, 0, 1))   # always up and out of the face, whatever the polygon's winding
-    x0, x1, lip, tall = HOOK                                         # groove in the 6 o'clock wall for the back plate's hook
-    s -= bx(x0 - 0.4, x1 + 0.4, IR1 - 0.1, IR1 + 1.0, BACK_IN + lip - 0.2, BACK_IN + tall + 0.3)  # the wall below it holds the lip
     return s
 
 
@@ -157,10 +159,7 @@ def back():
     ux0, ux1, ur0, ur1, uz0, uz1 = USB
     b -= bx(OX0 - 1, ux0, (ur0 + ur1) / 2 - 6.2, (ur0 + ur1) / 2 + 6.2, BACK_OUT - 1, BACK_IN + 1)  # the plug's grip reaches 0.8 mm into the wall
     b -= bx(ux0 - 0.01, ux1 + 0.3, ur0 - 0.3, ur1 + 0.3, uz0 - 0.3, BACK_IN + 1)   # pocket: the USB shell hangs lower than everything else
-    x0, x1, lip, tall = HOOK                                         # 6 o'clock hook: hooks into the wall's groove, then the plate swings shut
-    b += bx(x0, x1, IR1 - 1.0, IR1 - 0.1, BACK_IN, BACK_IN + tall) + bx(x0, x1, IR1 - 0.1, IR1 + 0.8, BACK_IN + lip, BACK_IN + tall)
     b += cyl(hx(1), hr(1), BACK_IN, 0, 2.6) + cyl(hx(18), hr(1), BACK_IN, 0, 2.6)  # posts: push the board up at 12 o'clock
-    b += bx(27.5 + XO, 33.5 + XO, 25, 31, BACK_IN, 0)                         # and beside the ESP32, where the spacer was
     for x, r in SCREWS:
         b -= cyl(x, r, BACK_OUT - 1, BACK_IN + 1, SCREW_D) + Pos(x, -r, BACK_OUT - 0.01) * Cone(HEAD_D / 2, SCREW_D / 2, HEAD_T, align=(Align.CENTER, Align.CENTER, Align.MIN))
     return b
@@ -195,6 +194,7 @@ def parts_inside():
         "USB-C": bx(USB[0], USB[1], USB[2], USB[3], USB[4], USB[5]),
         "battery": bx(4, 34.0, 0, 19.2, BATT_TOP - BATT_T, BATT_TOP),   # measured 30 x 19.2; placement under the board still estimated
         "resistors": bx(26.4 + XO, 32.7 + XO, 20.5, 24.7, -2.2, 0),
+        "underside wire envelope": bx(*UNDERSIDE_WIRE_X, 0, BOARD_H, UNDERSIDE_WIRE_BOTTOM, 0),
         "joints": sum(joints[1:], joints[0]),
     }
 
@@ -244,4 +244,4 @@ if __name__ == "__main__":
     assert '"/*GLB*/"' in page and "/*DIMS*/" in page
     (OUT / "viewer.html").write_text(page.replace('"/*GLB*/"', '"%s"' % glb).replace("/*DIMS*/", "[%.1f, %.1f, %.1f]" % size))
     print("case %.1f x %.1f x %.1f mm (12-6 o'clock length includes the lugs); nothing overlaps" % (size[0], size[1], size[2]))
-    print("screws: 2 x M2.5 x 5 mm countersunk; strap: 2 x 20 mm spring bars")
+    print("screws: 4 x M2.5 x 5 mm countersunk; strap: 2 x 20 mm spring bars")

@@ -283,6 +283,9 @@ void drawPhoneBattery(int x, int baseline) {
 uint32_t batteryMv, batteryAt;
 const int SHUTOFF_MV = 3300;   // on battery and below this twice in a row: sleep until charged
 const int RESUME_MV = 3500;    // asleep: wake once B+ is back above this; a charger lifts it there within minutes
+// Running means B+ is at least ~3 V (the cell's protection cuts it off lower), so a reading under
+// 2 V is a broken sense divider (BAT_PIN), not a flat cell: don't sleep on it.
+bool batteryBelow(uint32_t mv, int limit) { return (int)mv >= 2000 && (int)mv < limit; }
 const uint64_t RECHECK_US = 60 * 1000000ULL;  // asleep: look at the battery this often
 uint32_t batteryHistory[4];  // the last four readings, 30 s apart
 uint8_t historyAt;
@@ -342,7 +345,7 @@ void pollBattery() {
   notifyPhone(msg, snprintf(msg, sizeof msg, "{\"t\":\"status\",\"bat\":%d,\"volt\":%.3f,\"chg\":%d}\r\n",
                             batteryPercent(), batteryMv / 1000.0, charging));
   static uint8_t lows;  // two low readings in a row, so one noisy reading can't turn the watch off
-  lows = !charging && (int)batteryMv < SHUTOFF_MV ? lows + 1 : 0;
+  lows = !charging && batteryBelow(batteryMv, SHUTOFF_MV) ? lows + 1 : 0;
   if (lows >= 2) sleepUntilCharged(true);
 }
 
@@ -607,10 +610,11 @@ void pollButtons() {
 }
 
 void setup() {
+  rgbLedWrite(RGB_BUILTIN, 0, 0, 0);  // the board's RGB LED (GPIO 8) is never used, but can light up at power-on
   // Woken from a low-battery sleep: back to sleep unless it's been charged, before touching the screen.
   bool fromSleep = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
   uint32_t bootMv = readBatteryMv();
-  if (fromSleep && (int)bootMv < RESUME_MV) sleepUntilCharged(false);
+  if (fromSleep && batteryBelow(bootMv, RESUME_MV)) sleepUntilCharged(false);
   setCpuFrequencyMhz(80);  // plenty for this UI, and the lowest that keeps Bluetooth running
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);  // don't block on prints when nothing is reading the port
@@ -618,7 +622,7 @@ void setup() {
   for (int i = 0; i < 3; i++) pinMode(PINS[i], INPUT_PULLUP);
   u8g2.begin();
   u8g2.setFontMode(1);  // transparent, so one line of text can't blank part of another
-  if (!fromSleep && (int)bootMv < SHUTOFF_MV) sleepUntilCharged(true);  // switched on flat
+  if (!fromSleep && batteryBelow(bootMv, SHUTOFF_MV)) sleepUntilCharged(true);  // switched on flat
   rxStream = xStreamBufferCreate(2048, 1);
   lastInputAt = millis();
 

@@ -7,6 +7,7 @@
 # row = 0 at the 12 o'clock edge to 38.1 at 6 o'clock, z = up out of the screen with the board's
 # underside at 0. Measured values are recorded in MEASUREMENTS.md beside this file: change that first, then the constant here.
 import base64
+import json
 from pathlib import Path
 from build123d import (Align, Axis, Box, Color, Compound, Cone, Cylinder, Plane, Polygon, Pos, Rectangle,
                        RectangleRounded, Circle, export_gltf, export_stl, extrude, loft)
@@ -241,7 +242,7 @@ if __name__ == "__main__":
     size = (OX1 - OX0, OR1 - OR0, TOP_OUT - BACK_OUT)
     page = (Path(__file__).parent / "viewer.html").read_text()      # the viewer with the model inside it
     glb = base64.b64encode((OUT / "watch.glb").read_bytes()).decode()
-    assert '"/*GLB*/"' in page and "/*DIMS*/" in page
-    (OUT / "viewer.html").write_text(page.replace('"/*GLB*/"', '"%s"' % glb).replace("/*DIMS*/", "[%.1f, %.1f, %.1f]" % size))
+    design = {"id": "original", "name": "Original", "glb": glb, "dims": [round(v, 1) for v in size]}
+    (OUT / "viewer.html").write_text(page.replace("/*DESIGNS*/", json.dumps([design])))
     print("case %.1f x %.1f x %.1f mm (12-6 o'clock length includes the lugs); nothing overlaps" % (size[0], size[1], size[2]))
     print("screws: 4 x M2.5 x 5 mm countersunk; strap: 2 x 20 mm spring bars")

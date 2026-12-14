@@ -58,6 +58,8 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .expand label span { color: var(--muted); letter-spacing: .02em; text-transform: none; font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--kapton); }
 .ends { display: flex; justify-content: space-between; font: 400 10px/1 var(--mono); color: var(--muted); }
+.pick { margin-top: 14px; width: max-content; }
+.rail > div[data-design]:not([hidden]) { display: grid; gap: 22px; }
 .fail { position: absolute; inset: auto 16px 50% 16px; text-align: center; color: var(--muted); }
 
 @media (max-width: 760px) {
@@ -75,52 +77,69 @@ input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--kapton)
     <div>
       <div class="brand"><span>UtilWatch</span><span>perfboard case</span></div>
       <h1 style="margin-top:14px">Print the case</h1>
-      <p class="lede">Two printed parts around the one-port perfboard build. The buttons are flexible tabs in the top, and the back plate carries its own posts, so there are no loose parts and no separate posts or spacer.</p>
+      <div class="seg pick" role="group" aria-label="Design" id="designs"></div>
     </div>
 
     <div class="dims" aria-label="Outside size">
-      <div><b id="dW">50.9</b><span>mm wide</span></div>
-      <div><b id="dL">55.1</b><span>mm 12–6 o'clock</span></div>
-      <div><b id="dT">16.9</b><span>mm thick</span></div>
+      <div><b id="dW"></b><span>mm wide</span></div>
+      <div><b id="dL"></b><span>mm 12–6 o'clock</span></div>
+      <div><b id="dT"></b><span>mm thick</span></div>
     </div>
 
-    <section>
-      <h2>Print</h2>
-      <ul class="print">
-        <li><span class="qty">1</span><div><b>Fit test, first</b><p>The top 7 mm of the shell, about 30 minutes. Drop it over your board: the board should slide in between the walls, the screen's glass should come up into the window with a small gap all round, and each tab should click its button.</p><span class="file">fit-test.stl</span></div></li>
-        <li><span class="qty">1</span><div><b>Shell</b><p>Already face down in the file. No supports: both ends slope at 45°.</p><span class="file">shell.stl</span></div></li>
-        <li><span class="qty">1</span><div><b>Back plate</b><p>Flat side down, posts up. No supports.</p><span class="file">back.stl</span></div></li>
-      </ul>
-    </section>
+    <div data-design="original">
+      <p class="lede" style="margin:0">Two printed parts around the one-port perfboard build. The buttons are flexible tabs in the top, and the back plate carries its own posts and is screwed on at all four lugs.</p>
+      <section>
+        <h2>Print</h2>
+        <ul class="print">
+          <li><span class="qty">1</span><div><b>Fit test, first</b><p>The top of the shell, about 30 minutes. Drop it over your board: the glass should come up into the window and each tab should click its button.</p><span class="file">build/fit-test.stl</span></div></li>
+          <li><span class="qty">1</span><div><b>Shell</b><p>Already face down in the file. No supports: both ends slope at 45°.</p><span class="file">build/shell.stl</span></div></li>
+          <li><span class="qty">1</span><div><b>Back plate</b><p>Flat side down, posts up. No supports.</p><span class="file">build/back.stl</span></div></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Put it together</h2>
+        <ol class="steps">
+          <li>Lower the board in face down, USB toward the side opening. The glass comes up into the window.</li>
+          <li>Lay the back plate on. Its posts land on c1 r1 and c18 r1.</li>
+          <li>Drive the four screws in gently, one in each lug: they cut their own thread.</li>
+          <li>Fit the spring bars. The lugs leave 3.2 mm for a strap threaded between bar and case.</li>
+        </ol>
+      </section>
+    </div>
+
+    <div data-design="eva" hidden>
+      <p class="lede" style="margin:0">The slim angular case: the screen, buttons, slider and OLED wires come through a face 7.2 mm above the board, and a thin back plate is screwed on at all four lugs. An optional cap covers the wires.</p>
+      <section>
+        <h2>Print</h2>
+        <ul class="print">
+          <li><span class="qty">1</span><div><b>Fit test, first</b><p>The shell from the board up. Drop it over your board: the glass, the three button stems and the slider lever should each come up through their openings without touching.</p><span class="file">build/eva/fit-test-eva.stl</span></div></li>
+          <li><span class="qty">1</span><div><b>Shell</b><p>Face down in the file, no supports.</p><span class="file">build/eva/shell-eva.stl</span></div></li>
+          <li><span class="qty">1</span><div><b>Back plate</b><p>Flat side down, posts up. The battery stays covered; the vents sit under the ESP32 and the joints.</p><span class="file">build/eva/back-eva.stl</span></div></li>
+          <li><span class="qty">1</span><div><b>Wire cap, optional</b><p>Roof down in the file. Glue it over the wire bay last.</p><span class="file">build/eva/wire-shroud-eva.stl</span></div></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Put it together</h2>
+        <ol class="steps">
+          <li>Lower the board in face down. The button stems stand 0.3 mm above the face and are pressed directly.</li>
+          <li>Lay the back plate on and drive the four screws in gently.</li>
+          <li>Fit the spring bars. They sit 2.5 mm from the body: a strap sewn round the bar fits, a NATO strap won't.</li>
+          <li>The face is 14 mm from the back, but the wires stand to 16 mm (17 with the cap) and the USB shell 0.6 mm proud of the back.</li>
+        </ol>
+      </section>
+    </div>
 
     <div class="note" role="note">
-      <p><b>Plain PLA or PETG, not carbon fibre.</b> The carbon-fibre filaments that suit this printer are slightly conductive and would choke the ESP32's Bluetooth.</p>
-      <p>0.2 mm layers, 3 walls, 20% infill. Print the fit test before the shell: it shows in half an hour what the shell would show in 2 hours.</p>
+      <p><b>Plain PLA or PETG, not carbon fibre.</b> The carbon-fibre filaments are slightly conductive and would choke the ESP32's Bluetooth.</p>
+      <p>0.2 mm layers, 3 walls, 20% infill. Print the fit test before the shell.</p>
     </div>
-
     <section>
       <h2>You also need</h2>
       <ul class="print">
-        <li><span class="qty">2</span><div><b>M2.5 × 5 mm countersunk screws</b><p>Flat head, sits flush in the back. They go in from the back, into the two 12 o'clock lugs. A hook holds the other end.</p></div></li>
-        <li><span class="qty">2</span><div><b>20 mm spring bars</b><p>The bars ordinary watches use, 1.5–1.8 mm thick with 0.8–1.0 mm tips. They clip into blind holes inside the lugs.</p></div></li>
-        <li><span class="qty">1</span><div><b>20 mm strap</b><p>A two-piece strap with spring-bar ends, or a one-piece velcro or NATO strap threaded between the bars and the case.</p></div></li>
+        <li><span class="qty">4</span><div><b>M2.5 × 5 mm countersunk screws</b><p>Flat head, from the back, one in each lug.</p></div></li>
+        <li><span class="qty">2</span><div><b>20 mm spring bars</b><p>1.5–1.8 mm thick with 0.8–1.0 mm tips.</p></div></li>
       </ul>
     </section>
-
-    <section>
-      <h2>Put it together</h2>
-      <ol class="steps">
-        <li>Lower the finished board in face down, USB toward the side opening. The screen's glass comes up into the window and stops 0.4 mm below the face.</li>
-        <li>Hook the back plate's 6 o'clock lip into the groove in that wall, then swing the plate shut. Its posts land on c1 r1 and c18 r1.</li>
-        <li>Drive the two screws in gently: they cut their own thread in the plastic.</li>
-        <li>Fit the spring bars: put one tip in a lug's hole, press the other tip in with a spring bar tool or a fingernail, and slide it along until it snaps into the opposite hole. Pull the strap to check it holds.</li>
-      </ol>
-    </section>
-
-    <div class="note" role="note">
-      <p><b>Measure before printing.</b> The sizes are typical part sizes, not measured from your parts. Check the OLED module (35.4 × 33.5 mm), its glass (33 × 23 mm, 6.8 mm above the board's underside) and the thickness of the battery (5 mm). The slider lever sticks out of the top by about 0.8 mm.</p>
-      <p>Change them at the top of <span class="file">case/perfboard/case.py</span> and run it again. It checks that nothing collides.</p>
-    </div>
   </aside>
 
   <main class="stage" aria-label="3D view of the case">
@@ -150,11 +169,27 @@ input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--kapton)
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
-window.CASE = { glb: "/*GLB*/", dims: /*DIMS*/ };
+window.DESIGNS = /*DESIGNS*/;
 (() => {
   const $ = (s) => document.querySelector(s);
-  const D = window.CASE.dims;
-  $("#dW").textContent = D[0].toFixed(1); $("#dL").textContent = D[1].toFixed(1); $("#dT").textContent = D[2].toFixed(1);
+  // Design picker: one button per design in window.DESIGNS ([{id, name, glb, dims}]); hidden when there is only one.
+  const picker = $("#designs");
+  picker.hidden = DESIGNS.length < 2;
+  DESIGNS.forEach((d) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.design = d.id; b.textContent = d.name;
+    b.addEventListener("click", () => show(d.id));
+    picker.append(b);
+  });
+  let show = sheet;                                // until the 3D view is ready, a pick changes only the print sheet
+  function sheet(id) {
+    const d = DESIGNS.find((x) => x.id === id);
+    picker.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.design === id)));
+    document.querySelectorAll(".rail > div[data-design]").forEach((el) => { el.hidden = el.dataset.design !== id; });
+    $("#dW").textContent = d.dims[0].toFixed(1); $("#dL").textContent = d.dims[1].toFixed(1); $("#dT").textContent = d.dims[2].toFixed(1);
+    return d;
+  }
+  sheet(DESIGNS[0].id);
   if (!window.THREE || !THREE.GLTFLoader) { $("#fail").hidden = false; return; }
   const canvas = $("#c");
   let renderer;
@@ -170,14 +205,18 @@ window.CASE = { glb: "/*GLB*/", dims: /*DIMS*/ };
   const rim = new THREE.DirectionalLight(0xbfe6ff, 0.35); rim.position.set(-80, -40, -90); scene.add(rim);
 
   // How far each piece travels when expanded, in mm, and which pieces are the case.
-  const TRAVEL = { "Shell": 22, "Back plate": -18 };
-  const CASE_PARTS = new Set(["Shell", "Back plate"]);
-  const pieces = [];
-  let shellMats = [];
+  const TRAVEL = { "Shell": 22, "Back plate": -18, "Wire shroud": 34 };
+  const CASE_PARTS = new Set(["Shell", "Back plate", "Wire shroud"]);
+  const SEE_THROUGH = new Set(["Shell", "Wire shroud"]);
+  let pieces = [], shellMats = [], current = null, started = false;
 
-  const bytes = Uint8Array.from(atob(window.CASE.glb), (c) => c.charCodeAt(0));
-  new THREE.GLTFLoader().parse(bytes.buffer, "", (gltf) => {
-    const root = gltf.scene;
+  show = (id) => {
+    const d = sheet(id);
+    const bytes = Uint8Array.from(atob(d.glb), (c) => c.charCodeAt(0));
+    new THREE.GLTFLoader().parse(bytes.buffer, "", (gltf) => {
+    if (current) scene.remove(current);
+    pieces = []; shellMats = [];
+    const root = current = gltf.scene;
     root.scale.setScalar(1000);                    // the file is in metres
     scene.add(root); root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root), centre = box.getCenter(new THREE.Vector3());
@@ -189,16 +228,18 @@ window.CASE = { glb: "/*GLB*/", dims: /*DIMS*/ };
       const m = o.material.clone();
       m.side = THREE.DoubleSide; m.metalness = /Slider/.test(top) ? 0.7 : 0.05; m.roughness = CASE_PARTS.has(top) ? 0.62 : 0.5;
       o.material = m;
-      if (top === "Shell") shellMats.push(m);
+      if (SEE_THROUGH.has(top)) shellMats.push(m);
       if (CASE_PARTS.has(top)) {
         const lines = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), new THREE.LineBasicMaterial({ color: top === "Back plate" ? 0x9fb4b0 : 0x23383c, transparent: true, opacity: 0.55 }));
         o.add(lines);
-        if (top === "Shell") shellMats.push(lines.material);
+        if (SEE_THROUGH.has(top)) shellMats.push(lines.material);
       }
     });
     root.children[0].children.forEach((n) => pieces.push({ node: n, base: n.position.clone(), travel: TRAVEL[clean(n.name)] || 0 }));
-    setView("angle", false); apply(); frame();
-  }, () => { $("#fail").hidden = false; });
+    apply();
+    if (!started) { started = true; setView("angle", false); frame(); }
+    }, () => { $("#fail").hidden = false; });
+  };
 
   // The loader turns spaces into underscores and numbers repeated names: "Back_plate", "Button_1".
   const clean = (n) => n.replace(/_\d+$/, "").replace(/_/g, " ");
@@ -241,5 +282,6 @@ window.CASE = { glb: "/*GLB*/", dims: /*DIMS*/ };
     }
     controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
   }
+  show(DESIGNS[DESIGNS.length - 1].id);            // the newest design first
 })();
 </script>
